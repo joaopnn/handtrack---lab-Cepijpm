@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head>
+<meta charset="utf-8">
+<title>Handtrack Lab — VR Box + PC Webcam</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<style>
+html,body{margin:0;height:100%;background:#05070d;overflow:hidden;font-family:system-ui,sans-serif;color:#e8f1ff;touch-action:none}
+canvas{display:block}
+#video{position:fixed;width:2px;height:2px;opacity:0;pointer-events:none}
+#start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(5,7,13,.88);text-align:center;padding:20px;z-index:5}
+h2{margin:0;font-size:24px}
+button,select{font:inherit;padding:12px 18px;border-radius:10px;border:0;background:#22d3ee;color:#04222a;font-weight:600}
+button.alt{background:#1b2a44;color:#dbe8ff}
+.hud{position:fixed;bottom:7%;width:50%;text-align:center;font-size:15px;pointer-events:none;text-shadow:0 0 6px #000;z-index:2}
+#h1{left:0}#h2{left:50%}
+body.mono .hud{width:100%}body.mono #h2{display:none}
+small{opacity:.75;max-width:440px;line-height:1.5}
+#start{box-sizing:border-box;overflow:auto}
+.brand{font-size:12px;letter-spacing:5px;font-weight:800;color:#9bb6d2}
+.brand span{color:#22d3ee}
+#start h2{font-size:clamp(23px,4vw,34px)}
+.mode-grid{display:grid;grid-template-columns:repeat(2,minmax(190px,260px));gap:14px;margin:12px 0}
+.mode-card{min-height:150px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;background:linear-gradient(145deg,#10253b,#0a1424);color:#e8f1ff;border:1px solid #245477;box-shadow:0 10px 35px #0005}
+.mode-card:hover{border-color:#22d3ee;background:#102c43}
+.mode-card b{font-size:15px;letter-spacing:2px}
+.mode-card small{text-align:center;font-weight:400}
+.mode-icon{font-size:32px;color:#22d3ee}
+#start label{font-size:12px;color:#a9bfd5}
+#cam{min-width:min(320px,85vw);background:#14243b;color:#e8f1ff;border:1px solid #315477}
+.cam-status{min-height:18px}
+.footnote{font-size:11px}
+#pc-ui{display:none;position:fixed;inset:0;z-index:3;pointer-events:none}
+#pc-cursor{position:fixed;left:50%;top:50%;width:25px;height:25px;border:2px solid #22d3ee;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 14px #22d3ee;background:#22d3ee22;display:none;z-index:8;pointer-events:none}
+#pc-cursor.pinching{background:#facc15aa;border-color:#facc15;transform:translate(-50%,-50%) scale(.8)}
+#pc-controls{position:fixed;top:14px;left:14px;display:flex;gap:8px;flex-wrap:wrap;pointer-events:auto}
+#pc-controls button{padding:9px 13px;font-size:13px;background:#14243b;color:#e8f1ff;border:1px solid #315477}
+#pc-hint{position:fixed;right:14px;top:14px;max-width:260px;padding:10px 13px;border:1px solid #244767;border-radius:10px;background:#071321dd;color:#dbeafe;font-size:12px;line-height:1.5}
+body.mono #pc-ui,body.mono #pc-cursor{display:block}
+@media(max-width:560px){.mode-grid{grid-template-columns:minmax(0,290px)}.mode-card{min-height:115px}}
+</style></head><body>
+<video id="video" playsinline muted autoplay></video>
+<div class="hud" id="h1"></div><div class="hud" id="h2"></div>
+<div id="pc-ui">
+  <div id="pc-controls">
+    <button onclick="toggleBlueprint()">Blueprint</button>
+    <button onclick="resetModel()">Centralizar</button>
+    <button onclick="stopExperience()">Voltar</button>
+  </div>
+  <div id="pc-hint">Mova o indicador para controlar o cursor. Faça uma pinça com polegar e indicador para clicar nos controles.</div>
+</div>
+<div id="pc-cursor"></div>
+<div id="start">
+  <div class="brand">HANDTRACK <span>LAB</span></div>
+  <h2>Escolha como deseja usar</h2>
+  <small>O mesmo projeto funciona no celular com VR Box e no computador com webcam.</small>
+  <div class="mode-grid">
+    <button class="mode-card" onclick="startVR()">
+      <span class="mode-icon">▣</span><b>VR BOX</b>
+      <small>Celular • visualização 3D estereoscópica • câmera do celular</small>
+    </button>
+    <button class="mode-card" onclick="startPC()">
+      <span class="mode-icon">⌖</span><b>PC WEBCAM</b>
+      <small>Computador • cursor pelo indicador • pinça para clicar</small>
+    </button>
+  </div>
+  <label for="cam">Câmera do celular / preferência de câmera</label>
+  <select id="cam">
+    <option value="environment">Traseira (recomendado para VR Box)</option>
+    <option value="user">Frontal</option>
+  </select>
+  <button class="alt" onclick="askCam()">Testar permissão da câmera</button>
+  <small id="camstat" class="cam-status">A câmera será solicitada quando você iniciar um modo.</small>
+  <small class="footnote">A câmera precisa de HTTPS ou localhost. O navegador sempre pede autorização.</small>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js"></script>
+<script>
+const $=id=>document.getElementById(id),video=$('video'),h1=$('h1'),h2=$('h2');
+const hud=s=>{h1.textContent=h2.textContent=s};
+let VR=true,mirror=false,ar=4/3,bp=false;
+const sx=x=>mirror?1-x:x;
+
+/* ---------- cena ---------- */
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+document.body.appendChild(renderer.domElement);
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(50,1,.1,50);
+const DARK=new THREE.Color(0x0b0f1a),BLUE=new THREE.Color(0x0a3a8a),CZ=6,HZ=2,EYE=.07;
+scene.background=DARK.clone();
+scene.add(new THREE.AmbientLight(0xffffff,.7));
+const dl=new THREE.DirectionalLight(0xffffff,.9);dl.position.set(3,5,4);scene.add(dl);
+const bgm=new THREE.MeshBasicMaterial({map:new THREE.VideoTexture(video),depthTest:false,depthWrite:false,toneMapped:false,side:THREE.DoubleSide});
+const bg=new THREE.Mesh(new THREE.PlaneGeometry(1,1),bgm);
+bg.position.z=-10;bg.renderOrder=-1;bg.visible=false;bg.frustumCulled=false;scene.add(bg);
+const TINT=new THREE.Color(0x2a5fb8);
+
+/* modelo: peças sólidas + arestas (aparecem no blueprint) */
+const model=new THREE.Group();scene.add(model);
+const parts=[];
+function part(geo,color,pos,dir,rot){
+  const m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color,metalness:.3,roughness:.5,transparent:true}));
+  m.position.set(...pos);if(rot)m.rotation.set(...rot);
+  const e=new THREE.LineSegments(new THREE.EdgesGeometry(geo,1),new THREE.LineBasicMaterial({color:0xbfe9ff,transparent:true,opacity:0}));
+  m.add(e);m.userData={base:new THREE.Vector3(...pos),dir:new THREE.Vector3(...dir),e};
+  model.add(m);parts.push(m);
+}
+part(new THREE.BoxGeometry(1,1,1),0xff8a3d,[0,0,0],[0,0,0]);
+part(new THREE.TorusGeometry(.95,.1,12,40),0x22d3ee,[0,0,0],[0,.9,0],[Math.PI/2,0,0]);
+part(new THREE.SphereGeometry(.35,16,10),0xf1f5f9,[0,.8,0],[0,1.2,0]);
+part(new THREE.CylinderGeometry(.3,.45,.4,20),0x94a3b8,[0,-.7,0],[0,-1.1,0]);
+[[1,1],[1,-1],[-1,1],[-1,-1]].forEach(([x,z])=>part(new THREE.BoxGeometry(.3,.3,.3),0xa78bfa,[x*.75,0,z*.75],[x*.8,0,z*.8]));
+
+['Núcleo','Anel','Esfera','Base','Módulo 1','Módulo 2','Módulo 3','Módulo 4'].forEach((n,i)=>parts[i].userData.name=n);
+/* extras do blueprint: grade e caixa de medidas */
+const grid=new THREE.GridHelper(8,16,0x9fd4ff,0x4f8fd8);grid.position.y=-2.1;
+grid.material.transparent=true;grid.material.opacity=0;scene.add(grid);
+const cage=new THREE.Box3Helper(new THREE.Box3(new THREE.Vector3(-1.7,-2.1,-1.7),new THREE.Vector3(1.7,2.1,1.7)),0x9fd4ff);
+cage.material.transparent=true;cage.material.opacity=0;scene.add(cage);
+
+/* esqueleto das mãos (visível nos dois olhos) */
+const CONN=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[0,17],[17,18],[18,19],[19,20]];
+const hands3d=[0,1].map(()=>{
+  const g=new THREE.Group(),pg=new THREE.BufferGeometry();
+  pg.setAttribute('position',new THREE.BufferAttribute(new Float32Array(63),3));
+  const lg=new THREE.BufferGeometry();lg.setAttribute('position',pg.attributes.position);lg.setIndex(CONN.flat());
+  const pts=new THREE.Points(pg,new THREE.PointsMaterial({color:0xffffff,size:.07,depthTest:false}));
+  const lines=new THREE.LineSegments(lg,new THREE.LineBasicMaterial({color:0x22d3ee,depthTest:false}));
+  pts.frustumCulled=lines.frustumCulled=false;pts.renderOrder=lines.renderOrder=10;
+  g.add(lines,pts);g.visible=false;g.userData={a:pg.attributes.position,lines};scene.add(g);return g;
+});
+
+/* ---------- gestos ---------- */
+let rx=.4,ry=.6,vx=0,vy=0,t=0,pinchPt=null,hist=[],cool=0,sel=null,grab=false;
+let pcPinchWas=false,pcLastClick=0,pcCursorX=innerWidth/2,pcCursorY=innerHeight/2;
+let pcSmoothX=pcCursorX,pcSmoothY=pcCursorY;
+function pick(pt){                    // peça mais perto do ponto da pinça
+  const asp=VR?(innerWidth/2)/innerHeight:innerWidth/innerHeight;
+  cam.aspect=asp;cam.updateProjectionMatrix();cam.position.set(0,0,CZ);cam.updateMatrixWorld();
+  let best=null,bd=.14;
+  parts.forEach(p=>{
+    const v=p.getWorldPosition(new THREE.Vector3()).project(cam);
+    const dd=Math.hypot(((v.x+1)/2-pt.x)*asp,(1-v.y)/2-pt.y);
+    if(dd<bd){bd=dd;best=p;}
+  });
+  return best;
+}
+const d=(a,b)=>Math.hypot((a.x-b.x)*ar,a.y-b.y);
+
+const hands=new Hands({locateFile:f=>'https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/'+f});
+hands.setOptions({maxNumHands:2,modelComplexity:0,minDetectionConfidence:.6,minTrackingConfidence:.5});
+hands.onResults(r=>{
+  const L=r.multiHandLandmarks||[],now=performance.now();
+  const asp=VR?(innerWidth/2)/innerHeight:innerWidth/innerHeight;
+  const hH=Math.tan(25*Math.PI/180)*(CZ-HZ),hW=hH*asp;
+  let pinching=null,status='mostre as mãos';
+
+  hands3d.forEach((g,i)=>{
+    const lm=L[i];g.visible=!!lm;if(!lm)return;
+    lm.forEach((p,k)=>g.userData.a.setXYZ(k,(sx(p.x)*2-1)*hW,-(p.y*2-1)*hH,HZ));
+    g.userData.a.needsUpdate=true;
+    const on=d(lm[4],lm[8])/d(lm[0],lm[9])<(pinchPt?0.42:0.3);
+    g.userData.lines.material.color.set(on?0xfacc15:0x22d3ee);
+    if(on&&!pinching)pinching={x:sx((lm[4].x+lm[8].x)/2),y:(lm[4].y+lm[8].y)/2};
+  });
+
+  if(!VR){
+    const lm=L[0];
+    if(lm){
+      // Cursor ancorado na ponta do indicador, com suavização para reduzir tremor.
+      pcCursorX=sx(lm[8].x)*innerWidth;
+      pcCursorY=lm[8].y*innerHeight;
+      pcSmoothX+=(pcCursorX-pcSmoothX)*.42;
+      pcSmoothY+=(pcCursorY-pcSmoothY)*.42;
+      const cursor=$('pc-cursor');
+      cursor.style.left=pcSmoothX+'px';
+      cursor.style.top=pcSmoothY+'px';
+      cursor.style.opacity='1';
+      const isPinching=!!pinching;
+      cursor.classList.toggle('pinching',isPinching);
+      // Um clique por pinça, evitando repetição enquanto os dedos ficam unidos.
+      if(isPinching&&!pcPinchWas&&now-pcLastClick>500){
+        pcLastClick=now;
+        const target=document.elementFromPoint(pcSmoothX,pcSmoothY);
+        const button=target&&target.closest('button');
+        if(button&&!button.disabled)button.click();
+      }
+      pcPinchWas=isPinching;
+      status=isPinching?'pinça detectada':'indicador rastreado • pinça para clicar';
+    }else{
+      pcPinchWas=false;
+      $('pc-cursor').style.opacity='.2';
+      status='mostre uma mão para ativar o cursor';
+    }
+    pinchPt=null;grab=false;hist=[];
+  }else if(pinching){                 // VR: pinça gira o modelo
+    if(!pinchPt){sel=(bp&&t>.8)?pick(pinching):null;grab=!!sel;if(grab)vx=vy=0;}
+    else{
+      const dx=pinching.x-pinchPt.x,dy=pinching.y-pinchPt.y;
+      if(Math.abs(dx)<.2&&Math.abs(dy)<.2){
+        if(grab){sel.rotation.y+=dx*5;sel.rotation.x+=dy*5;}
+        else{vy=dx*5;vx=dy*5;ry+=vy;rx+=vx;}
+      }
+    }
+    pinchPt=pinching;hist=[];status=grab?'segurando a peça':'girando';
+  }else{
+    pinchPt=null;grab=false;
+    if(L.length===2){                 // duas mãos: afastar abre, juntar fecha
+      const dist=d(L[0][9],L[1][9]);
+      hist.push({t:now,d:dist});hist=hist.filter(h=>now-h.t<700);
+      const o=hist[0],ratio=dist/o.d;
+      status=bp?'blueprint aberto: junte as mãos para fechar':'afaste as mãos para abrir o blueprint';
+      if(now>cool){
+        if(!bp&&ratio>1.45&&dist>.45){bp=true;cool=now+1200;hist=[];}
+        else if(bp&&ratio<.68&&o.d>.45){bp=false;sel=null;cool=now+1200;hist=[];}
+      }
+    }else{hist=[];if(L.length===1)status='faça a pinça para girar';}
+  }
+  hud((sel?'['+sel.userData.name+'] ':'')+status);
+});
+
+/* ---------- loop de render ---------- */
+function frame(){
+  requestAnimationFrame(frame);
+  if(!pinchPt){rx+=vx;ry+=vy;vx*=.94;vy*=.94;}
+  model.rotation.set(rx,ry,0);
+  t+=((bp?1:0)-t)*.07;
+  scene.background.copy(DARK).lerp(BLUE,t);bgm.color.set(0xffffff).lerp(TINT,t*.85);
+  parts.forEach(p=>{
+    const u=p.userData;
+    p.position.copy(u.base).addScaledVector(u.dir,t);
+    const on=p===sel;
+    p.material.opacity=on?1:1-.92*t;p.material.depthWrite=on||t<.5;u.e.material.opacity=t;
+    p.material.emissive.set(on?0x8a6a00:0);p.scale.setScalar(p.scale.x+((on?1.5:1)-p.scale.x)*.15);
+  });
+  grid.material.opacity=t*.7;cage.material.opacity=t*.8;
+  const w=innerWidth,h=innerHeight;
+  const hb=Math.tan(25*Math.PI/180)*(CZ+10)*2,ab=VR?(w/2)/h:w/h;
+  bg.scale.set(hb*ab*1.03*(mirror?-1:1),hb*1.03,1);
+  renderer.setScissorTest(true);
+  if(VR){
+    cam.aspect=(w/2)/h;cam.updateProjectionMatrix();
+    for(let i=0;i<2;i++){
+      cam.position.set((i?1:-1)*EYE,0,CZ);
+      renderer.setViewport(i*w/2,0,w/2,h);renderer.setScissor(i*w/2,0,w/2,h);
+      renderer.render(scene,cam);
+    }
+  }else{
+    cam.aspect=w/h;cam.updateProjectionMatrix();cam.position.set(0,0,CZ);
+    renderer.setViewport(0,0,w,h);renderer.setScissor(0,0,w,h);renderer.render(scene,cam);
+  }
+}
+const resize=()=>renderer.setSize(innerWidth,innerHeight);
+addEventListener('resize',resize);resize();frame();
+
+/* ---------- câmera e início ---------- */
+let lastT=-1,busy=false,tracking=false;
+async function track(){
+  if(!tracking)return;
+  if(!busy&&video.readyState>=2&&video.currentTime!==lastT){
+    lastT=video.currentTime;busy=true;
+    try{await hands.send({image:video});}
+    catch(e){console.error('Falha no rastreamento:',e);hud('Falha no rastreamento: '+(e.message||e));}
+    finally{busy=false;}
+  }
+  requestAnimationFrame(track);
+}
+let stream=null,streamFace='';
+async function getStream(){
+  const f=$('cam').value;
+  if(stream&&streamFace===f&&stream.active)return stream;
+  if(stream)stream.getTracks().forEach(track=>track.stop());
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('Este navegador não disponibilizou acesso à câmera. Use HTTPS ou localhost.');
+  stream=await navigator.mediaDevices.getUserMedia({
+    audio:false,
+    video:{facingMode:{ideal:f},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30,max:30}}
+  });
+  streamFace=f;
+  return stream;
+}
+const camMsg=e=>{
+  if(!window.isSecureContext||!navigator.mediaDevices)return 'A câmera exige HTTPS ou localhost. Publique no GitHub Pages para testar.';
+  if(e.name==='NotAllowedError'||e.name==='SecurityError')return 'Permissão negada. No Chrome, abra as permissões do site e permita Câmera; confira também as permissões do sistema.';
+  if(e.name==='NotFoundError'||e.name==='DevicesNotFoundError')return 'Nenhuma câmera foi encontrada. Conecte uma webcam e tente novamente.';
+  if(e.name==='NotReadableError'||e.name==='TrackStartError')return 'A câmera existe, mas está ocupada por outro aplicativo. Feche outros apps que a utilizam.';
+  if(e.name==='OverconstrainedError')return 'A câmera não aceitou a resolução solicitada. Tente outra câmera.';
+  return 'Não foi possível iniciar: '+(e.message||e.name||e);
+};
+async function askCam(){
+  const s=$('camstat');s.textContent='Solicitando acesso à câmera…';
+  try{
+    const testStream=await getStream();
+    s.textContent='Câmera acessível: '+(testStream.getVideoTracks()[0]?.label||'dispositivo de vídeo')+'.';
+  }catch(e){s.textContent=camMsg(e);}
+}
+function toggleBlueprint(){bp=!bp;hist=[];}
+function resetModel(){rx=.4;ry=.6;vx=vy=0;sel=null;parts.forEach(p=>p.scale.setScalar(1));}
+function stopExperience(){
+  tracking=false;
+  if(stream){stream.getTracks().forEach(track=>track.stop());stream=null;streamFace='';}
+  video.pause();video.srcObject=null;bg.visible=false;
+  $('start').style.display='flex';
+  $('pc-cursor').style.opacity='0';
+  document.body.classList.remove('mono');
+  hud('');
+}
+async function start(vr){
+  VR=vr;
+  // PC prioriza webcam frontal; VR Box prioriza a câmera traseira do celular.
+  if(vr && !$('cam').dataset.userChanged)$('cam').value='environment';
+  if(!vr && !$('cam').dataset.userChanged)$('cam').value='user';
+  mirror=$('cam').value==='user';
+  document.body.classList.toggle('mono',!vr);
+  $('pc-cursor').style.opacity='1';
+  $('start').style.display='none';
+  if(vr){
+    (document.documentElement.requestFullscreen?.()||Promise.resolve())
+      .then(()=>screen.orientation?.lock?.('landscape')).catch(()=>{});
+    try{navigator.wakeLock?.request('screen').catch(()=>{});}catch(e){}
+  }
+  try{
+    hud('Abrindo câmera…');
+    video.srcObject=await getStream();
+    await video.play();
+    bg.visible=true;
+    ar=video.videoWidth/video.videoHeight||4/3;
+    hud('Carregando rastreamento das mãos…');
+    if(typeof Hands==='undefined')throw new Error('Biblioteca MediaPipe não carregou. Verifique a conexão com a internet.');
+    await hands.initialize();
+    lastT=-1;tracking=true;track();
+    hud(vr?'VR ativo • mostre as mãos':'PC ativo • mostre uma mão para mover o cursor');
+  }catch(e){
+    const msg=camMsg(e);
+    hud(msg);$('camstat').textContent=msg;
+    $('start').style.display='flex';
+    document.body.classList.remove('mono');
+    if(stream){stream.getTracks().forEach(track=>track.stop());stream=null;streamFace='';}
+    video.srcObject=null;
+  }
+}
+function startVR(){start(true);}
+function startPC(){start(false);}
+$('cam').addEventListener('change',()=>{$('cam').dataset.userChanged='1';});
+navigator.permissions?.query({name:'camera'}).then(p=>{
+  if(p.state==='denied')$('camstat').textContent='O navegador está bloqueando a câmera. Revise as permissões deste site.';
+}).catch(()=>{});
+
+/* testes sem câmera */
+let drag=null;
+addEventListener('pointerdown',e=>{if(e.target.closest('button,select'))return;drag={x:e.clientX,y:e.clientY};});
+addEventListener('pointermove',e=>{if(drag){ry+=(e.clientX-drag.x)*.01;rx+=(e.clientY-drag.y)*.01;drag={x:e.clientX,y:e.clientY};}});
+addEventListener('pointerup',()=>drag=null);
+addEventListener('keydown',e=>{if(e.key==='b'||e.key==='B')bp=!bp;if(e.key==='Escape'&&!VR)stopExperience();});
+</script></body></html>
