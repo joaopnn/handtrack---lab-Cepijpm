@@ -782,7 +782,26 @@ async function start(vr){
     try{navigator.wakeLock?.request('screen').catch(()=>{});}catch(e){}
   }
   try{
-    if(vr){try{await enableGyro();}catch(gyroError){$('gyro-status').textContent=gyroError.message+' Use toque se o sensor não estiver disponível.';}}
+    if(vr){
+      try{
+        await enableGyro();
+        // No VR Box, o controle pelo olhar já inicia ligado por padrão.
+        gazeEnabled=true;gazeTarget=null;gazeSince=0;gazeBaseBeta=null;gazeBaseGamma=null;
+        $('gaze-toggle').textContent='Desativar controle pelo olhar';
+        $('gaze-cursor').style.display='block';
+        $('gaze-cursor').style.left='50%';$('gaze-cursor').style.top='50%';
+        $('gaze-anchor').classList.add('visible');
+        gazeX=innerWidth/2;gazeY=innerHeight/2;
+        $('gaze-status').textContent='Controle pelo olhar ativo por padrão. Mova o celular e mantenha o cursor sobre um botão por 0,9 s.';
+      }catch(gyroError){
+        gazeEnabled=false;
+        $('gyro-status').textContent=gyroError.message+' Controle pelo olhar indisponível; permita o giroscópio para usar.';
+        $('gaze-status').textContent='Controle pelo olhar não pôde iniciar. Você pode tentar ativá-lo em Controles.';
+      }
+    }else{
+      gazeEnabled=false;$('gaze-cursor').style.display='none';$('gaze-anchor').classList.remove('visible');
+      $('gaze-toggle').textContent='Ativar controle pelo olhar';
+    }
     hud('Abrindo câmera…');
     video.srcObject=await getStream();
     await video.play();
