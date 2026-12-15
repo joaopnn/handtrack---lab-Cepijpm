@@ -344,7 +344,7 @@ hands.onResults(r=>{
     const lm=L[i];g.visible=!!lm;if(!lm)return;
     lm.forEach((p,k)=>g.userData.a.setXYZ(k,(sx(p.x)*2-1)*hW,-(p.y*2-1)*hH,HZ));
     g.userData.a.needsUpdate=true;
-    const on=d(lm[4],lm[8])/d(lm[0],lm[9])<(pinchPt?0.42:0.3);
+    const on=d(lm[4],lm[8])/d(lm[0],lm[9])<(pinchPt?0.48:0.36);
     g.userData.lines.material.color.set(on?0xfacc15:0x22d3ee);
     if(on&&!pinching)pinching={x:sx((lm[4].x+lm[8].x)/2),y:(lm[4].y+lm[8].y)/2};
   });
@@ -376,24 +376,19 @@ hands.onResults(r=>{
   }else if(!VR){
     const lm=L[0];
     $('pc-cursor').style.opacity='0';
-    if(L.length>=2){
-      pcDragPt=null;pcPinchWas=false;
-      status='faça duas arminhas para alternar o blueprint';
-    }else{
-      if(lm&&pinching){
-        // Pinça com uma mão e arraste para girar o modelo.
-        const pt={x:sx((lm[4].x+lm[8].x)/2),y:(lm[4].y+lm[8].y)/2};
-        if(pcDragPt){
-          const dx=pt.x-pcDragPt.x,dy=pt.y-pcDragPt.y;
-          ry+=dx*5.5;rx+=dy*5.5;
-          vx=vy=0;
-        }
-        pcDragPt=pt;pcPinchWas=true;
-        status='pinça e arraste: girando modelo';
-      }else{
-        pcDragPt=null;pcPinchWas=false;
-        status=lm?'faça pinça e arraste para girar':'mostre uma ou duas mãos';
+    if(lm&&pinching){
+      // A primeira mão pode controlar o giro mesmo quando a outra também aparece na câmera.
+      const pt={x:sx((lm[4].x+lm[8].x)/2),y:(lm[4].y+lm[8].y)/2};
+      if(pcDragPt){
+        const dx=pt.x-pcDragPt.x,dy=pt.y-pcDragPt.y;
+        ry+=dx*6.2;rx+=dy*6.2;
+        vx=vy=0;
       }
+      pcDragPt=pt;pcPinchWas=true;
+      status='pinça e arraste: girando modelo';
+    }else{
+      pcDragPt=null;pcPinchWas=false;
+      status=L.length?'faça pinça e arraste para girar':'mostre uma ou duas mãos';
     }
     pinchPt=null;grab=false;hist=[];
   }else if(pinching){                 // VR: pinça gira somente o modelo inteiro
