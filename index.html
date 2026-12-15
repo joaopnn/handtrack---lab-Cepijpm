@@ -32,6 +32,7 @@ small{opacity:.75;max-width:440px;line-height:1.5}
 #pc-ui{display:none;position:fixed;inset:0;z-index:3;pointer-events:none}
 #pc-cursor{position:fixed;left:50%;top:50%;width:25px;height:25px;border:2px solid #22d3ee;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 14px #22d3ee;background:#22d3ee22;display:none;z-index:8;pointer-events:none}
 #gaze-cursor{position:fixed;left:50%;top:50%;width:34px;height:34px;border:2px solid #67e8f9;border-radius:50%;transform:translate(-50%,-50%);z-index:30;pointer-events:none;display:none;box-shadow:0 0 12px #22d3ee;background:#22d3ee12}#gaze-cursor:before,#gaze-cursor:after{content:"";position:absolute;background:#67e8f9;left:50%;top:50%;transform:translate(-50%,-50%)}#gaze-cursor:before{width:2px;height:48px}#gaze-cursor:after{height:2px;width:48px}#gaze-cursor.active{border-color:#facc15;box-shadow:0 0 16px #facc15}#gaze-cursor .gaze-progress{position:absolute;inset:-6px;border:3px solid transparent;border-top-color:#facc15;border-radius:50%;transform:rotate(-90deg)}
+#gaze-anchor{display:none;position:fixed;left:50%;bottom:9%;transform:translateX(-50%);z-index:29;padding:13px 28px;border:2px solid #67e8f9;border-radius:12px;background:#071827eF;color:#e8f1ff;font-weight:800;letter-spacing:2px;box-shadow:0 0 22px #22d3ee88;pointer-events:auto}#gaze-anchor.visible{display:block}
 #pc-cursor.pinching{background:#facc15aa;border-color:#facc15;transform:translate(-50%,-50%) scale(.8)}
 #pc-controls{position:fixed;top:14px;left:14px;display:flex;gap:8px;flex-wrap:wrap;pointer-events:auto}
 #pc-controls button{padding:9px 13px;font-size:13px;background:#14243b;color:#e8f1ff;border:1px solid #315477}
@@ -95,7 +96,7 @@ body.mono #pc-ui,body.mono #pc-cursor{display:block}
     <div class="control-row"><b>🖱️ Botões na tela <span class="control-tag">ATIVO</span></b><small>Blueprint, centralizar e voltar também podem ser usados pelos botões.</small></div>
   </div>
 </div>
-<div id="youtube-screen"><div id="screen-actions"><button id="screen-full" class="alt">Tela cheia</button><button id="screen-reload" class="alt">Recarregar</button><button id="screen-close" class="alt">Fechar</button></div><iframe id="youtube-frame" title="Vídeo do YouTube" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe></div><div id="pc-cursor"></div><div id="gaze-cursor"><div class="gaze-progress"></div></div>
+<div id="youtube-screen"><div id="screen-actions"><button id="screen-full" class="alt">Tela cheia</button><button id="screen-reload" class="alt">Recarregar</button><button id="screen-close" class="alt">Fechar</button></div><iframe id="youtube-frame" title="Vídeo do YouTube" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe></div><div id="pc-cursor"></div><div id="gaze-cursor"><div class="gaze-progress"></div></div><button id="gaze-anchor" type="button">CONTROLE</button>
 <div id="start">
   <div class="brand">HANDTRACK <span>LAB</span></div>
   <h2>Escolha como deseja usar</h2>
@@ -728,12 +729,18 @@ $('auto-rotate').addEventListener('click',()=>{
   autoRotate=!autoRotate;$('auto-rotate').textContent=autoRotate?'Desativar giro automático':'Ativar giro automático';
 });
 $('gyro-enable').addEventListener('click',async()=>{try{await enableGyro();}catch(e){$('gyro-status').textContent=e.message;}});
+$('gaze-anchor').addEventListener('click',()=>{
+  $('controls-panel').classList.toggle('open');
+  $('gaze-status').textContent=$('controls-panel').classList.contains('open')?'Painel de controles aberto.':'Painel de controles fechado.';
+});
 $('gaze-toggle').addEventListener('click',async()=>{
   try{
     if(!gyroEnabled)await enableGyro();
     gazeEnabled=!gazeEnabled;gazeTarget=null;gazeSince=0;gazeBaseBeta=null;gazeBaseGamma=null;
     $('gaze-toggle').textContent=gazeEnabled?'Desativar controle pelo olhar':'Ativar controle pelo olhar';
     $('gaze-cursor').style.display=gazeEnabled?'block':'none';
+    $('gaze-anchor').classList.toggle('visible',gazeEnabled);
+    $('gaze-cursor').style.left='50%';$('gaze-cursor').style.top='50%';gazeX=innerWidth/2;gazeY=innerHeight/2;
     $('gaze-status').textContent=gazeEnabled?'Mova o celular para apontar. Mantenha sobre um botão por 0,9 s.':'Controle pelo olhar desligado.';
   }catch(e){$('gaze-status').textContent=e.message;}
 });
@@ -750,7 +757,7 @@ $('fist-sensitivity').addEventListener('input',e=>{
   $('fist-value').textContent=fistSensitivity<1.10?'alta':fistSensitivity>1.22?'baixa':'média';
 });
 function stopExperience(){
-  tracking=false;window.removeEventListener('deviceorientation',onDeviceOrientation,true);gyroEnabled=false;gazeEnabled=false;gazeTarget=null;$('gaze-cursor').style.display='none';$('gaze-toggle').textContent='Ativar controle pelo olhar';cam.quaternion.identity();
+  tracking=false;window.removeEventListener('deviceorientation',onDeviceOrientation,true);gyroEnabled=false;gazeEnabled=false;gazeTarget=null;$('gaze-cursor').style.display='none';$('gaze-anchor').classList.remove('visible');$('gaze-toggle').textContent='Ativar controle pelo olhar';cam.quaternion.identity();
   if(stream){stream.getTracks().forEach(track=>track.stop());stream=null;streamFace='';}
   video.pause();video.srcObject=null;bg.visible=false;$('youtube-frame').src='';$('youtube-screen').style.display='none';
   $('start').style.display='flex';
