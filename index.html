@@ -150,25 +150,53 @@ gazeMenu3D.position.set(-2.8,-2.05,-2.2);gazeMenu3D.lookAt(0,0,6);gazeMenu3D.vis
 const gazeRaycaster=new THREE.Raycaster();
 // Painel 3D de olhar: fica preso ao mesmo cenário do botão e acompanha sua posição no mundo.
 const gazePanel3D=new THREE.Group();gazeMenu3D.add(gazePanel3D);gazePanel3D.position.set(1.12,.82,.02);gazePanel3D.visible=false;
-const gazePanelBack=new THREE.Mesh(new THREE.PlaneGeometry(1.62,1.42),new THREE.MeshBasicMaterial({color:0x071321,transparent:true,opacity:.96,side:THREE.DoubleSide}));
+const gazePanelBack=new THREE.Mesh(new THREE.PlaneGeometry(1.9,1.82),new THREE.MeshBasicMaterial({color:0x071321,transparent:true,opacity:.97,side:THREE.DoubleSide}));
 gazePanel3D.add(gazePanelBack);
-const gazePanelHits=[];
+const gazePanelHits=[],gazePanelRows=[];
+let gazeControlsPage=false;
 function makeGazeRow(label,y,index){
   const c=document.createElement('canvas');c.width=512;c.height=112;
-  const x=c.getContext('2d');x.fillStyle='#10243a';x.fillRect(0,0,512,112);x.strokeStyle='#315477';x.lineWidth=4;x.strokeRect(3,3,506,106);
-  x.fillStyle='#b9f4ff';x.font='bold 38px system-ui';x.textAlign='center';x.textBaseline='middle';x.fillText(label,256,56);
+  const x=c.getContext('2d');
   const tex=new THREE.CanvasTexture(c);
-  const face=new THREE.Mesh(new THREE.PlaneGeometry(1.42,.25),new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.DoubleSide}));
+  const face=new THREE.Mesh(new THREE.PlaneGeometry(1.68,.25),new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.DoubleSide}));
   face.position.set(0,y,.025);gazePanel3D.add(face);
-  const hit=new THREE.Mesh(new THREE.PlaneGeometry(1.48,.29),new THREE.MeshBasicMaterial({transparent:true,opacity:0,colorWrite:false,side:THREE.DoubleSide,depthWrite:false}));
+  const hit=new THREE.Mesh(new THREE.PlaneGeometry(1.74,.29),new THREE.MeshBasicMaterial({transparent:true,opacity:0,colorWrite:false,side:THREE.DoubleSide,depthWrite:false}));
   hit.position.set(0,y,.04);hit.userData.gazeAction=index;gazePanel3D.add(hit);gazePanelHits.push(hit);
+  gazePanelRows.push({canvas:c,ctx:x,texture:tex,face,hit});
+  drawGazeRow(gazePanelRows[gazePanelRows.length-1],label);
 }
-makeGazeRow('BLUEPRINT',.48,0);makeGazeRow('CENTRALIZAR',.16,1);makeGazeRow('GIRO AUTOMATICO',-.16,2);makeGazeRow('FECHAR MENU',-.48,3);
+function drawGazeRow(row,label){
+  const x=row.ctx;x.clearRect(0,0,512,112);x.fillStyle='#10243a';x.fillRect(0,0,512,112);
+  x.strokeStyle='#315477';x.lineWidth=4;x.strokeRect(3,3,506,106);
+  x.fillStyle='#b9f4ff';x.font='bold 34px system-ui';x.textAlign='center';x.textBaseline='middle';x.fillText(label,256,56);
+  row.texture.needsUpdate=true;
+}
+function setGazePanelPage(controls){
+  gazeControlsPage=controls;
+  const labels=controls
+    ?['OBJETO ANTERIOR','PROXIMO OBJETO','CENARIO ANTERIOR','PROXIMO CENARIO','VOLTAR']
+    :['BLUEPRINT','CENTRALIZAR','GIRO AUTOMATICO','CONTROLES','FECHAR MENU'];
+  const ys=[.64,.32,0,-.32,-.64];
+  gazePanelRows.forEach((row,i)=>{drawGazeRow(row,labels[i]);row.face.position.y=ys[i];row.hit.position.y=ys[i];});
+  gazePanelBack.geometry.dispose();gazePanelBack.geometry=new THREE.PlaneGeometry(1.9,1.82);
+  gazeTarget=null;gazeSince=0;
+}
+['BLUEPRINT','CENTRALIZAR','GIRO AUTOMATICO','CONTROLES','FECHAR MENU'].forEach((label,i)=>makeGazeRow(label,[.64,.32,0,-.32,-.64][i],i));
 function runGazePanelAction(index){
-  if(index===0)toggleBlueprint();
-  if(index===1)resetModel();
-  if(index===2){autoRotate=!autoRotate;$('auto-rotate').textContent=autoRotate?'Desativar giro automático':'Ativar giro automático';}
-  if(index===3){gazePanel3D.visible=false;$('controls-panel').classList.remove('open');}
+  if(!gazeControlsPage){
+    if(index===0)toggleBlueprint();
+    if(index===1)resetModel();
+    if(index===2){autoRotate=!autoRotate;$('auto-rotate').textContent=autoRotate?'Desativar giro automático':'Ativar giro automático';}
+    if(index===3)setGazePanelPage(true);
+    if(index===4){gazePanel3D.visible=false;$('controls-panel').classList.remove('open');}
+  }else{
+    const objects=['core','heart','obr','rover'],scenarios=['lab','sakura','home','mixed'];
+    if(index===0)chooseObject(objects[(objects.indexOf(activeObject)+objects.length-1)%objects.length]);
+    if(index===1)chooseObject(objects[(objects.indexOf(activeObject)+1)%objects.length]);
+    if(index===2)chooseScenario(scenarios[(scenarios.indexOf(activeScenario)+scenarios.length-1)%scenarios.length]);
+    if(index===3)chooseScenario(scenarios[(scenarios.indexOf(activeScenario)+1)%scenarios.length]);
+    if(index===4)setGazePanelPage(false);
+  }
   gazeTarget=null;gazeSince=0;
 }
 let gyroReferenceQ=null;
@@ -528,7 +556,8 @@ function processGaze(){
   const elapsed=performance.now()-gazeSince,progress=Math.min(1,elapsed/900);
   $('gaze-cursor').classList.toggle('active',progress>0);
   $('gaze-cursor').querySelector('.gaze-progress').style.transform='rotate('+(progress*360-90)+'deg)';
-  const gazeLabel=target==='3d-menu'?'MENU':(target?.userData?.gazeAction!==undefined?['BLUEPRINT','CENTRALIZAR','GIRO AUTOMÁTICO','FECHAR MENU'][target.userData.gazeAction]:(target.textContent.trim()||'controle'));
+  const gazeLabels=gazeControlsPage?['OBJETO ANTERIOR','PROXIMO OBJETO','CENARIO ANTERIOR','PROXIMO CENARIO','VOLTAR']:['BLUEPRINT','CENTRALIZAR','GIRO AUTOMATICO','CONTROLES','FECHAR MENU'];
+  const gazeLabel=target==='3d-menu'?'MENU':(target?.userData?.gazeAction!==undefined?gazeLabels[target.userData.gazeAction]:(target.textContent.trim()||'controle'));
   $('gaze-status').textContent='Selecionando: '+gazeLabel+' — '+Math.ceil((900-elapsed)/100)/10+' s';
   if(elapsed>=900&&performance.now()-gazeLastClick>650){
     gazeLastClick=performance.now();
