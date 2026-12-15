@@ -601,13 +601,14 @@ function processGaze(){
   }
 }
 function getDeviceScreenAngle(){
-  // Use o ângulo informado pelo sensor de orientação da tela.
-  // Não deduza 90° apenas por estar em paisagem: em landscape-primary,
-  // vários navegadores reportam corretamente 0°.
-  const value=screen.orientation?.angle;
-  if(Number.isFinite(value))return value;
+  // No modo VR a tela é usada em paisagem. Alguns navegadores Android
+  // mantêm screen.orientation.angle em 0 mesmo após girar a interface.
+  const modern=screen.orientation?.angle;
   const legacy=Number(window.orientation);
-  return Number.isFinite(legacy)?legacy:0;
+  let angle=Number.isFinite(legacy)&&legacy!==0?legacy:
+    (Number.isFinite(modern)?modern:0);
+  if(innerWidth>innerHeight&&angle===0)angle=90;
+  return angle;
 }
 function onDeviceOrientation(e){
   if(e.alpha==null||e.beta==null||e.gamma==null)return;
