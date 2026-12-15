@@ -36,6 +36,16 @@ small{opacity:.75;max-width:440px;line-height:1.5}
 #pc-controls button{padding:9px 13px;font-size:13px;background:#14243b;color:#e8f1ff;border:1px solid #315477}
 #pc-hint{position:fixed;right:14px;top:14px;max-width:260px;padding:10px 13px;border:1px solid #244767;border-radius:10px;background:#071321dd;color:#dbeafe;font-size:12px;line-height:1.5}
 body.mono #pc-ui,body.mono #pc-cursor{display:block}
+#controls-menu{position:fixed;top:14px;right:14px;z-index:12;pointer-events:auto;font-size:13px}
+#controls-menu>button{padding:9px 14px;background:#14243b;color:#e8f1ff;border:1px solid #315477}
+#controls-panel{display:none;margin-top:8px;width:min(290px,calc(100vw - 36px));max-height:72vh;overflow:auto;padding:14px;border:1px solid #315477;border-radius:12px;background:#071321f2;color:#e8f1ff;box-shadow:0 12px 32px #0009;line-height:1.45}
+#controls-panel.open{display:block}
+#controls-panel h3{margin:0 0 10px;font-size:16px}
+.control-row{padding:8px 0;border-top:1px solid #24405b}
+.control-row b{display:block;color:#67e8f9;font-size:13px}
+.control-row small{display:block;color:#c4d4e5;font-size:12px}
+.control-tag{font-size:10px;color:#86efac;margin-left:5px}
+.control-tag.soon{color:#fbbf24}
 @media(max-width:560px){.mode-grid{grid-template-columns:minmax(0,290px)}.mode-card{min-height:115px}}
 </style></head><body>
 <video id="video" playsinline muted autoplay></video>
@@ -47,6 +57,19 @@ body.mono #pc-ui,body.mono #pc-cursor{display:block}
     <button onclick="stopExperience()">Voltar</button>
   </div>
   <div id="pc-hint">PC: faça pinça e arraste para girar. Use as duas mãos para aproximar/afastar. Faça pinça com as duas mãos ao mesmo tempo para alternar o blueprint.</div>
+</div>
+<div id="controls-menu">
+  <button onclick="toggleControls()">Controles</button>
+  <div id="controls-panel">
+    <h3>Controles por gestos</h3>
+    <div class="control-row"><b>🤏 Pinça com uma mão <span class="control-tag">ATIVO</span></b><small>Segure e arraste para girar o modelo.</small></div>
+    <div class="control-row"><b>👉 Arminhas com as duas mãos <span class="control-tag">ATIVO</span></b><small>No modo VR, abre o blueprint.</small></div>
+    <div class="control-row"><b>↔️ Afastar/juntar as mãos <span class="control-tag">ATIVO</span></b><small>No modo VR, abre ou fecha o blueprint.</small></div>
+    <div class="control-row"><b>✋ Duas mãos abertas <span class="control-tag soon">PLANEJADO</span></b><small>Fechar o blueprint.</small></div>
+    <div class="control-row"><b>✊ Dois punhos fechados <span class="control-tag soon">PLANEJADO</span></b><small>Centralizar o modelo.</small></div>
+    <div class="control-row"><b>🙌 Duas mãos afastando <span class="control-tag soon">PLANEJADO</span></b><small>Expandir as peças.</small></div>
+    <div class="control-row"><b>🤲 Duas mãos aproximando <span class="control-tag soon">PLANEJADO</span></b><small>Juntar as peças.</small></div>
+  </div>
 </div>
 <div id="pc-cursor"></div>
 <div id="start">
@@ -311,6 +334,7 @@ async function askCam(){
     s.textContent='Câmera acessível: '+(testStream.getVideoTracks()[0]?.label||'dispositivo de vídeo')+'.';
   }catch(e){s.textContent=camMsg(e);}
 }
+function toggleControls(){$('controls-panel').classList.toggle('open');}
 function toggleBlueprint(){bp=!bp;hist=[];}
 function resetModel(){rx=.4;ry=.6;vx=vy=0;sel=null;model.scale.setScalar(1);pcTwoHandBase=null;pcTwoPinchWas=false;parts.forEach(p=>p.scale.setScalar(1));}
 function stopExperience(){
@@ -318,6 +342,7 @@ function stopExperience(){
   if(stream){stream.getTracks().forEach(track=>track.stop());stream=null;streamFace='';}
   video.pause();video.srcObject=null;bg.visible=false;
   $('start').style.display='flex';
+  $('controls-menu').style.display='none';$('controls-panel').classList.remove('open');
   $('pc-cursor').style.opacity='0';
   document.body.classList.remove('mono');
   hud('');
@@ -330,6 +355,7 @@ async function start(vr){
   mirror=$('cam').value==='user';
   document.body.classList.toggle('mono',!vr);
   $('pc-cursor').style.opacity='1';
+  $('controls-menu').style.display='block';
   $('start').style.display='none';
   if(vr){
     (document.documentElement.requestFullscreen?.()||Promise.resolve())
@@ -351,6 +377,7 @@ async function start(vr){
     const msg=camMsg(e);
     hud(msg);$('camstat').textContent=msg;
     $('start').style.display='flex';
+    $('controls-menu').style.display='none';
     document.body.classList.remove('mono');
     if(stream){stream.getTracks().forEach(track=>track.stop());stream=null;streamFace='';}
     video.srcObject=null;
