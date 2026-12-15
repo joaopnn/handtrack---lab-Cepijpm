@@ -153,7 +153,7 @@ const gazePanel3D=new THREE.Group();gazeMenu3D.add(gazePanel3D);gazePanel3D.posi
 const gazePanelBack=new THREE.Mesh(new THREE.PlaneGeometry(1.9,1.82),new THREE.MeshBasicMaterial({color:0x071321,transparent:true,opacity:.97,side:THREE.DoubleSide}));
 gazePanel3D.add(gazePanelBack);
 const gazePanelHits=[],gazePanelRows=[];
-let gazeControlsPage=false;
+
 function makeGazeRow(label,y,index){
   const c=document.createElement('canvas');c.width=512;c.height=112;
   const x=c.getContext('2d');
@@ -171,31 +171,69 @@ function drawGazeRow(row,label){
   x.fillStyle='#b9f4ff';x.font='bold 34px system-ui';x.textAlign='center';x.textBaseline='middle';x.fillText(label,256,56);
   row.texture.needsUpdate=true;
 }
-function setGazePanelPage(controls){
-  gazeControlsPage=controls;
-  const labels=controls
-    ?['OBJETO ANTERIOR','PROXIMO OBJETO','CENARIO ANTERIOR','PROXIMO CENARIO','VOLTAR']
-    :['BLUEPRINT','CENTRALIZAR','GIRO AUTOMATICO','CONTROLES','FECHAR MENU'];
+let gazePage='home';
+const gazePages={
+  home:['OBJETOS','CENARIOS','FERRAMENTAS','MAIS CONTROLES','FECHAR MENU'],
+  more:['GESTOS E SENSIBILIDADE','TELAO YOUTUBE','VOLTAR','CENTRALIZAR','BLUEPRINT'],
+  objects:['MODELO ORIGINAL','CORACAO HUMANO','ROBO OBR','ROVER','VOLTAR'],
+  scenarios:['LABORATORIO','JARDIM CEREJEIRAS','CASA + TELAO','REALIDADE MISTA','VOLTAR'],
+  tools:['GIRO AUTOMATICO','VISAO TECNICA','RECALIBRAR OLHAR','VOLTAR','FECHAR MENU'],
+  gestures:['DIMINUIR SENSIBILIDADE','AUMENTAR SENSIBILIDADE','CENTRALIZAR','BLUEPRINT','VOLTAR'],
+  youtube:['CARREGAR VIDEO','RECARREGAR TELAO','TELA CHEIA','FECHAR TELAO','VOLTAR']
+};
+function setGazePanelPage(page){
+  gazePage=page;
+  const labels=gazePages[page]||gazePages.home;
   const ys=[.64,.32,0,-.32,-.64];
   gazePanelRows.forEach((row,i)=>{drawGazeRow(row,labels[i]);row.face.position.y=ys[i];row.hit.position.y=ys[i];});
   gazePanelBack.geometry.dispose();gazePanelBack.geometry=new THREE.PlaneGeometry(1.9,1.82);
   gazeTarget=null;gazeSince=0;
 }
-['BLUEPRINT','CENTRALIZAR','GIRO AUTOMATICO','CONTROLES','FECHAR MENU'].forEach((label,i)=>makeGazeRow(label,[.64,.32,0,-.32,-.64][i],i));
+function gazeSetSelect(id,value){
+  const el=$(id);if(!el)return;
+  el.value=value;el.dispatchEvent(new Event('change',{bubbles:true}));
+}
 function runGazePanelAction(index){
-  if(!gazeControlsPage){
-    if(index===0)toggleBlueprint();
-    if(index===1)resetModel();
-    if(index===2){autoRotate=!autoRotate;$('auto-rotate').textContent=autoRotate?'Desativar giro automático':'Ativar giro automático';}
-    if(index===3)setGazePanelPage(true);
+  const objects=['core','heart','obr','rover'],scenarios=['lab','sakura','home','mixed'];
+  if(gazePage==='home'){
+    if(index===0)setGazePanelPage('objects');
+    if(index===1)setGazePanelPage('scenarios');
+    if(index===2)setGazePanelPage('tools');
+    if(index===3)setGazePanelPage('more');
     if(index===4){gazePanel3D.visible=false;$('controls-panel').classList.remove('open');}
-  }else{
-    const objects=['core','heart','obr','rover'],scenarios=['lab','sakura','home','mixed'];
-    if(index===0)chooseObject(objects[(objects.indexOf(activeObject)+objects.length-1)%objects.length]);
-    if(index===1)chooseObject(objects[(objects.indexOf(activeObject)+1)%objects.length]);
-    if(index===2)chooseScenario(scenarios[(scenarios.indexOf(activeScenario)+scenarios.length-1)%scenarios.length]);
-    if(index===3)chooseScenario(scenarios[(scenarios.indexOf(activeScenario)+1)%scenarios.length]);
-    if(index===4)setGazePanelPage(false);
+  }else if(gazePage==='more'){
+    if(index===0)setGazePanelPage('gestures');
+    if(index===1)setGazePanelPage('youtube');
+    if(index===2)setGazePanelPage('home');
+    if(index===3){resetModel();}
+    if(index===4)toggleBlueprint();
+  }else if(gazePage==='objects'){
+    if(index<4){chooseObject(objects[index]);gazeSetSelect('object-select',objects[index]);}
+    else setGazePanelPage('home');
+  }else if(gazePage==='scenarios'){
+    if(index<4){chooseScenario(scenarios[index]);gazeSetSelect('scenario-select',scenarios[index]);}
+    else setGazePanelPage('home');
+  }else if(gazePage==='tools'){
+    if(index===0){autoRotate=!autoRotate;$('auto-rotate').textContent=autoRotate?'Desativar giro automático':'Ativar giro automático';}
+    if(index===1)$('wire-mode').click();
+    if(index===2){gyroReferenceQ=null;gazeBaseBeta=null;gazeBaseGamma=null;$('gaze-status').textContent='Olhar recalibrado. Mire no controle desejado.';}
+    if(index===3)setGazePanelPage('home');
+    if(index===4){gazePanel3D.visible=false;$('controls-panel').classList.remove('open');}
+  }else if(gazePage==='gestures'){
+    if(index===0||index===1){
+      const input=$('fist-sensitivity');
+      input.value=String(THREE.MathUtils.clamp(Number(input.value)+(index===0?-.02:.02),1.04,1.30));
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+    }
+    if(index===2)resetModel();
+    if(index===3)toggleBlueprint();
+    if(index===4)setGazePanelPage('more');
+  }else if(gazePage==='youtube'){
+    if(index===0)loadYoutube();
+    if(index===1)$('screen-reload').click();
+    if(index===2)$('screen-full').click();
+    if(index===3)$('screen-close').click();
+    if(index===4)setGazePanelPage('more');
   }
   gazeTarget=null;gazeSince=0;
 }
@@ -556,7 +594,7 @@ function processGaze(){
   const elapsed=performance.now()-gazeSince,progress=Math.min(1,elapsed/900);
   $('gaze-cursor').classList.toggle('active',progress>0);
   $('gaze-cursor').querySelector('.gaze-progress').style.transform='rotate('+(progress*360-90)+'deg)';
-  const gazeLabels=gazeControlsPage?['OBJETO ANTERIOR','PROXIMO OBJETO','CENARIO ANTERIOR','PROXIMO CENARIO','VOLTAR']:['BLUEPRINT','CENTRALIZAR','GIRO AUTOMATICO','CONTROLES','FECHAR MENU'];
+  const gazeLabels=gazePages[gazePage]||gazePages.home;
   const gazeLabel=target==='3d-menu'?'MENU':(target?.userData?.gazeAction!==undefined?gazeLabels[target.userData.gazeAction]:(target.textContent.trim()||'controle'));
   $('gaze-status').textContent='Selecionando: '+gazeLabel+' — '+Math.ceil((900-elapsed)/100)/10+' s';
   if(elapsed>=900&&performance.now()-gazeLastClick>650){
@@ -823,7 +861,7 @@ async function askCam(){
     s.textContent='Câmera acessível: '+(testStream.getVideoTracks()[0]?.label||'dispositivo de vídeo')+'.';
   }catch(e){s.textContent=camMsg(e);}
 }
-function toggleControls(){$('controls-panel').classList.toggle('open');}
+function toggleControls(){const open=!gazePanel3D.visible;gazePanel3D.visible=open;$('controls-panel').classList.toggle('open',open);if(open)setGazePanelPage('home');}
 function toggleBlueprint(){bp=!bp;hist=[];}
 function resetModel(){rx=.4;ry=.6;vx=vy=0;sel=null;pcDragPt=null;parts.forEach(p=>p.scale.setScalar(1));explodedParts.forEach(({mesh,base})=>mesh.position.copy(base));}
 $('object-select').addEventListener('change',e=>chooseObject(e.target.value));
