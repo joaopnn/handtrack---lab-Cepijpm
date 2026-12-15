@@ -638,9 +638,9 @@ function onDeviceOrientation(e){
   gyroQ0.setFromAxisAngle(new THREE.Vector3(0,0,1),-orient);gyroQ.multiply(gyroQ0);
   // Calibra a direção inicial para o cenário começar à frente; depois o mundo permanece fixo.
   if(!gyroReferenceQ)gyroReferenceQ=gyroQ.clone().invert();
-  // Calcula a rotação no referencial inicial do aparelho. A ordem inversa
-  // mistura inclinação lateral com vertical e faz diagonal direita virar "olhar para cima".
-  const relativeQ=gyroReferenceQ.clone().multiply(gyroQ);
+  // Aplica a mudança de orientação no referencial do mundo (delta à esquerda).
+  // Isso mantém os eixos da câmera alinhados com a orientação corrigida da tela.
+  const relativeQ=gyroQ.clone().multiply(gyroReferenceQ);
   cam.quaternion.copy(relativeQ);
   if(gazeEnabled)processGaze();
 }
