@@ -176,7 +176,7 @@ const floorGrid=new THREE.GridHelper(19,38,0x315a76,0x20394f);floorGrid.position
 
 
 /* ---------- cenários selecionáveis ---------- */
-const sakura=new THREE.Group(),house=new THREE.Group();scene.add(sakura,house);
+const sakura=new THREE.Group(),house=new THREE.Group();scene.add(sakura,house);sakura.visible=false;house.visible=false;
 function envMat(color,roughness=.85){return new THREE.MeshStandardMaterial({color,roughness});}
 function envBox(group,w,h,d,color,x,y,z,mat=null){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat||envMat(color));m.position.set(x,y,z);group.add(m);return m;}
 function envSphere(group,r,color,x,y,z,sx=1,sy=1,sz=1){const m=new THREE.Mesh(new THREE.SphereGeometry(r,18,14),envMat(color));m.position.set(x,y,z);m.scale.set(sx,sy,sz);group.add(m);return m;}
