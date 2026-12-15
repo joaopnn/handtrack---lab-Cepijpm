@@ -47,7 +47,7 @@ body.mono #pc-ui,body.mono #pc-cursor{display:block}
 .control-tag{font-size:10px;color:#86efac;margin-left:5px}
 .control-tag.soon{color:#fbbf24}
 @media(max-width:560px){.mode-grid{grid-template-columns:minmax(0,290px)}.mode-card{min-height:115px}}
-</style></head><body>
+#youtube-screen{display:none;position:fixed;z-index:4;left:50%;top:47%;transform:translate(-50%,-50%);width:min(76vw,1050px);aspect-ratio:16/9;background:#080b12;border:12px solid #593c2c;border-radius:18px;box-shadow:0 18px 60px #000b;pointer-events:auto;overflow:hidden}#youtube-screen iframe{width:100%;height:100%;border:0}#youtube-tools{display:flex;gap:6px;margin-top:7px}#youtube-url{width:100%;min-width:0;box-sizing:border-box;padding:9px;border-radius:8px;background:#10243a;color:#e8f1ff;border:1px solid #315477}body.mono #youtube-screen{width:min(72vw,900px)}@media(max-width:560px){#youtube-screen{width:86vw;border-width:6px}#youtube-tools{flex-direction:column}}</style></head><body>
 <video id="video" playsinline muted autoplay></video>
 <div class="hud" id="h1"></div><div class="hud" id="h2"></div>
 <div id="pc-ui">
@@ -68,6 +68,13 @@ body.mono #pc-ui,body.mono #pc-cursor{display:block}
         <option value="obr">Robô de competição OBR</option><option value="rover">Rover explorador</option>
       </select><small id="object-info">Modelo modular para explorar em 3D.</small>
     </div>
+    <div class="control-row"><b>🌸 Cenário / mapa</b>
+      <select id="scenario-select" style="width:100%;margin-top:7px;background:#14243b;color:#e8f1ff;border:1px solid #315477">
+        <option value="lab">Laboratório futurista</option><option value="sakura">Jardim de cerejeiras</option>
+        <option value="home">Casa + telão do YouTube</option><option value="mixed">Realidade mista (câmera)</option>
+      </select><small id="scenario-info">Troque o ambiente sem perder o rastreamento das mãos.</small>
+      <div id="youtube-tools"><input id="youtube-url" placeholder="Cole o link do YouTube"><button id="youtube-load" class="alt">Carregar vídeo</button></div>
+    </div>
     <div class="control-row"><b>⚙️ Ferramentas</b>
       <button id="auto-rotate" class="alt" style="width:100%;margin:6px 0">Ativar giro automático</button>
       <button id="wire-mode" class="alt" style="width:100%">Alternar visão técnica</button>
@@ -87,7 +94,7 @@ body.mono #pc-ui,body.mono #pc-cursor{display:block}
     <div class="control-row"><b>🖱️ Botões na tela <span class="control-tag">ATIVO</span></b><small>Blueprint, centralizar e voltar também podem ser usados pelos botões.</small></div>
   </div>
 </div>
-<div id="pc-cursor"></div>
+<div id="youtube-screen"><iframe id="youtube-frame" title="Vídeo do YouTube" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe></div><div id="pc-cursor"></div>
 <div id="start">
   <div class="brand">HANDTRACK <span>LAB</span></div>
   <h2>Escolha como deseja usar</h2>
@@ -166,6 +173,71 @@ for(const x of [-6,0,6])for(const z of [-6,0,6]){labBox(2.4,.08,.45,0x9bdcf5,x,4
 labLight(0,2.8,0,0x4aa9ff,1.1,13);labLight(-7,1,0,0x22d3ee,.8,8);labLight(7,1,0,0x22d3ee,.8,8);
 const floorGrid=new THREE.GridHelper(19,38,0x315a76,0x20394f);floorGrid.position.y=-3.015;lab.add(floorGrid);
 
+
+
+/* ---------- cenários selecionáveis ---------- */
+const sakura=new THREE.Group(),house=new THREE.Group();scene.add(sakura,house);
+function envMat(color,roughness=.85){return new THREE.MeshStandardMaterial({color,roughness});}
+function envBox(group,w,h,d,color,x,y,z,mat=null){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat||envMat(color));m.position.set(x,y,z);group.add(m);return m;}
+function envSphere(group,r,color,x,y,z,sx=1,sy=1,sz=1){const m=new THREE.Mesh(new THREE.SphereGeometry(r,18,14),envMat(color));m.position.set(x,y,z);m.scale.set(sx,sy,sz);group.add(m);return m;}
+// Jardim tranquilo: gramado, caminho de pedras, lanternas e cerejeiras com copas em camadas.
+envBox(sakura,40,.2,40,0x456b45,0,-3.2,0);
+const path=envBox(sakura,3,.08,34,0xc8b99a,0,-3.08,-2);path.rotation.y=.12;
+for(let z=-13;z<=13;z+=2.2)envBox(sakura,2.5,.09,1.45,0xd9cdb6,Math.sin(z*.2)*.35,-3,-2+z);
+for(let side of [-1,1])for(let z of [-12,-7,-2,3,8,13]){
+  const x=side*(4.5+(Math.abs(z)%3)*.35);
+  const trunk=envBox(sakura,.32,3.3,.32,0x68452f,x,-1.45,z);trunk.rotation.z=side*.08;
+  for(let b=0;b<3;b++){const branch=envBox(sakura,.14,1.5,.14,0x765038,x+side*(b-1)*.48,.1,z+(b-1)*.18);branch.rotation.z=(b-1)*-.45;}
+  for(let k=0;k<9;k++){const a=k*2.4,rad=.75+(k%3)*.2;envSphere(sakura,.78,k%3===0?0xffc4d6:0xf6aeca,x+Math.cos(a)*rad,.7+(k%4)*.25,z+Math.sin(a)*rad,.95,.78,.9);}
+  envSphere(sakura,.8,0xffd9e5,x,1.15,z,1.15,.78,1.05);
+}
+for(let z=-10;z<=10;z+=5){envBox(sakura,.18,1.3,.18,0x513c2b,-2.3,-2.45,z);envSphere(sakura,.42,0xffe7a3,-2.3,-1.65,z,.7,.7,.7);}
+const gardenLight=new THREE.AmbientLight(0xffe4ef,.6);sakura.add(gardenLight);
+const gardenSun=new THREE.DirectionalLight(0xffd8e7,1.05);gardenSun.position.set(-4,8,5);sakura.add(gardenSun);
+// Sala aconchegante: madeira, tapete, sofá, estantes, luminárias e telão frontal.
+envBox(house,20,.25,20,0x5a4032,0,-3.15,0);
+envBox(house,20,.2,20,0x382d2a,0,4.3,0);
+envBox(house,20,7.4,.25,0x705448,0,.5,-9.8);
+envBox(house,20,7.4,.25,0x513b34,0,.5,9.8);
+envBox(house,.25,7.4,20,0x513b34,-9.8,.5,0);
+envBox(house,.25,7.4,20,0x513b34,9.8,.5,0);
+envBox(house,7,.06,5,0xb17c62,0,-3,-.4);
+envBox(house,3.8,.65,1.2,0x9b604b,0,-2.35,2.3);
+envBox(house,3.8,.55,.55,0xb97960,0,-1.85,2.55);
+for(let x of [-1.65,1.65])envBox(house,.5,1.15,.6,0x9b604b,x,-2.05,2.25);
+envBox(house,4.5,.18,1.1,0x70452f,0,-1.35,-1.8);
+envBox(house,4.8,.18,.35,0x4b3028,0,-1.18,-1.8);
+for(let x of [-2.1,2.1])envBox(house,.14,1.2,.14,0x4b3028,x,-1.95,-1.8);
+envBox(house,6.2,3.7,.35,0x3a2924,0,.85,-5.1);
+envBox(house,5.85,3.35,.08,0x080d17,0,.9,-4.88);
+envBox(house,5.35,2.95,.025,0x182a3c,0,.9,-4.82, new THREE.MeshBasicMaterial({color:0x152b40}));
+for(let x of [-8,8]){envBox(house,1.5,3,.45,0x70452f,x,-1.45,-4);for(let y of [-2.3,-1.3,-.3])envBox(house,1.35,.08,.5,0x9b7154,x,y,-3.7);}
+for(let x of [-6,6]){envBox(house,.12,2.6,.12,0x9b7154,x,-1.8,1);envSphere(house,.38,0xffd59a,x,-.35,1,.8,1,.8);}
+const roomAmbient=new THREE.AmbientLight(0xffe3c4,.8);house.add(roomAmbient);
+const roomLamp=new THREE.PointLight(0xffc98d,1.5,18);roomLamp.position.set(0,2.7,1);house.add(roomLamp);
+let activeScenario='lab';
+function chooseScenario(id){
+  activeScenario=id;
+  lab.visible=id==='lab';sakura.visible=id==='sakura';house.visible=id==='home';
+  bg.visible=id==='mixed'||(!VR&&id!=='home'&&id!=='sakura'&&id!=='lab');
+  $('youtube-screen').style.display=id==='home'?'block':'none';
+  $('youtube-tools').style.display=id==='home'?'flex':'none';
+  const info={lab:'Laboratório tecnológico original.',sakura:'Jardim calmo com cerejeiras, caminho e lanternas.',home:'Sala aconchegante. Cole um link do YouTube para exibir no telão.',mixed:'A câmera vira o fundo; os modelos 3D e as mãos ficam sobre a imagem real.'};
+  $('scenario-info').textContent=info[id]||'';
+  scene.background.set(id==='sakura'?0x9bbbd1:id==='home'?0x241b19:id==='mixed'?0x05070d:0x0b0f1a);
+  if(id!=='home')$('youtube-frame').src='';
+  hud('cenário: '+({lab:'laboratório',sakura:'jardim de cerejeiras',home:'casa',mixed:'realidade mista'}[id]));
+}
+function youtubeId(raw){
+  try{const u=new URL(raw);if(u.hostname==='youtu.be')return u.pathname.slice(1);if(u.hostname.includes('youtube.com'))return u.searchParams.get('v')||u.pathname.split('/').filter(Boolean).pop();}catch(e){}
+  return /^[\w-]{11}$/.test(raw.trim())?raw.trim():'';
+}
+function loadYoutube(){
+  const id=youtubeId($('youtube-url').value);
+  if(!id){$('scenario-info').textContent='Link inválido. Use um link normal do YouTube ou um ID de vídeo.';return;}
+  $('youtube-frame').src='https://www.youtube-nocookie.com/embed/'+id+'?autoplay=0&rel=0';
+  $('scenario-info').textContent='Vídeo carregado no telão. Alguns vídeos não permitem reprodução incorporada.';
+}
 
 /* modelo: peças sólidas + arestas (aparecem no blueprint) */
 const model=new THREE.Group();scene.add(model);
@@ -574,6 +646,8 @@ function toggleControls(){$('controls-panel').classList.toggle('open');}
 function toggleBlueprint(){bp=!bp;hist=[];}
 function resetModel(){rx=.4;ry=.6;vx=vy=0;sel=null;pcDragPt=null;parts.forEach(p=>p.scale.setScalar(1));explodedParts.forEach(({mesh,base})=>mesh.position.copy(base));}
 $('object-select').addEventListener('change',e=>chooseObject(e.target.value));
+$('scenario-select').addEventListener('change',e=>chooseScenario(e.target.value));
+$('youtube-load').addEventListener('click',loadYoutube);
 $('auto-rotate').addEventListener('click',()=>{
   autoRotate=!autoRotate;$('auto-rotate').textContent=autoRotate?'Desativar giro automático':'Ativar giro automático';
 });
@@ -593,7 +667,7 @@ $('fist-sensitivity').addEventListener('input',e=>{
 function stopExperience(){
   tracking=false;window.removeEventListener('deviceorientation',onDeviceOrientation,true);gyroEnabled=false;cam.quaternion.identity();
   if(stream){stream.getTracks().forEach(track=>track.stop());stream=null;streamFace='';}
-  video.pause();video.srcObject=null;bg.visible=false;
+  video.pause();video.srcObject=null;bg.visible=false;$('youtube-frame').src='';$('youtube-screen').style.display='none';
   $('start').style.display='flex';
   $('controls-menu').style.display='none';$('controls-panel').classList.remove('open');
   $('pc-cursor').style.opacity='0';
@@ -620,7 +694,7 @@ async function start(vr){
     hud('Abrindo câmera…');
     video.srcObject=await getStream();
     await video.play();
-    bg.visible=!vr;
+    bg.visible=activeScenario==='mixed'||(!vr&&activeScenario==='lab');
     ar=video.videoWidth/video.videoHeight||4/3;
     hud('Carregando rastreamento das mãos…');
     if(typeof Hands==='undefined')throw new Error('Biblioteca MediaPipe não carregou. Verifique a conexão com a internet.');
