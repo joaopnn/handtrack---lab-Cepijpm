@@ -603,16 +603,16 @@ function processGaze(){
   }
 }
 function getDeviceScreenAngle(){
-  // Use o ângulo real reportado pelo sistema. O tipo landscape-primary
-  // não deve sobrescrever um ângulo numérico diferente do aparelho.
-  const modern=screen.orientation?.angle;
-  if(Number.isFinite(modern))return ((modern%360)+360)%360;
-  const legacy=window.orientation;
-  if(typeof legacy==='number'&&Number.isFinite(legacy))return ((legacy%360)+360)%360;
+  // Em celulares cuja orientação natural é retrato, o tipo da tela
+  // determina a rotação dos eixos usada pelo sensor em modo paisagem.
   const type=screen.orientation?.type||'';
   if(type==='landscape-primary')return 90;
   if(type==='landscape-secondary')return 270;
   if(type==='portrait-secondary')return 180;
+  const modern=screen.orientation?.angle;
+  if(typeof modern==='number'&&Number.isFinite(modern))return ((modern%360)+360)%360;
+  const legacy=window.orientation;
+  if(typeof legacy==='number'&&Number.isFinite(legacy))return ((legacy%360)+360)%360;
   return 0;
 }
 function onDeviceOrientation(e){
