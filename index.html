@@ -31,6 +31,7 @@ small{opacity:.75;max-width:440px;line-height:1.5}
 .footnote{font-size:11px}
 #pc-ui{display:none;position:fixed;inset:0;z-index:3;pointer-events:none}
 #pc-cursor{position:fixed;left:50%;top:50%;width:25px;height:25px;border:2px solid #22d3ee;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 14px #22d3ee;background:#22d3ee22;display:none;z-index:8;pointer-events:none}
+#gaze-cursor{position:fixed;left:50%;top:50%;width:34px;height:34px;border:2px solid #67e8f9;border-radius:50%;transform:translate(-50%,-50%);z-index:30;pointer-events:none;display:none;box-shadow:0 0 12px #22d3ee;background:#22d3ee12}#gaze-cursor:before,#gaze-cursor:after{content:"";position:absolute;background:#67e8f9;left:50%;top:50%;transform:translate(-50%,-50%)}#gaze-cursor:before{width:2px;height:48px}#gaze-cursor:after{height:2px;width:48px}#gaze-cursor.active{border-color:#facc15;box-shadow:0 0 16px #facc15}#gaze-cursor .gaze-progress{position:absolute;inset:-6px;border:3px solid transparent;border-top-color:#facc15;border-radius:50%;transform:rotate(-90deg)}
 #pc-cursor.pinching{background:#facc15aa;border-color:#facc15;transform:translate(-50%,-50%) scale(.8)}
 #pc-controls{position:fixed;top:14px;left:14px;display:flex;gap:8px;flex-wrap:wrap;pointer-events:auto}
 #pc-controls button{padding:9px 13px;font-size:13px;background:#14243b;color:#e8f1ff;border:1px solid #315477}
@@ -78,7 +79,7 @@ body.mono #pc-ui,body.mono #pc-cursor{display:block}
     <div class="control-row"><b>⚙️ Ferramentas</b>
       <button id="auto-rotate" class="alt" style="width:100%;margin:6px 0">Ativar giro automático</button>
       <button id="wire-mode" class="alt" style="width:100%">Alternar visão técnica</button>
-      <button id="gyro-enable" class="alt" style="width:100%;margin-top:6px">Ativar giroscópio</button><small id="gyro-status">No VR Box, o olhar acompanha o movimento do celular.</small>
+      <button id="gyro-enable" class="alt" style="width:100%;margin-top:6px">Ativar giroscópio</button><button id="gaze-toggle" class="alt" style="width:100%;margin-top:6px">Ativar controle pelo olhar</button><small id="gyro-status">No VR Box, o olhar acompanha o movimento do celular.</small><small id="gaze-status">Controle pelo olhar desligado. Mire movendo o celular e mantenha por 0,9 s para selecionar.</small>
       <small>Giro automático e visão técnica podem ser ligados ou desligados.</small>
     </div>
     <div class="control-row"><b>🤏 Pinça com uma mão <span class="control-tag">ATIVO</span></b><small>Segure e arraste para girar o modelo.</small></div>
@@ -94,7 +95,7 @@ body.mono #pc-ui,body.mono #pc-cursor{display:block}
     <div class="control-row"><b>🖱️ Botões na tela <span class="control-tag">ATIVO</span></b><small>Blueprint, centralizar e voltar também podem ser usados pelos botões.</small></div>
   </div>
 </div>
-<div id="youtube-screen"><div id="screen-actions"><button id="screen-full" class="alt">Tela cheia</button><button id="screen-reload" class="alt">Recarregar</button><button id="screen-close" class="alt">Fechar</button></div><iframe id="youtube-frame" title="Vídeo do YouTube" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe></div><div id="pc-cursor"></div>
+<div id="youtube-screen"><div id="screen-actions"><button id="screen-full" class="alt">Tela cheia</button><button id="screen-reload" class="alt">Recarregar</button><button id="screen-close" class="alt">Fechar</button></div><iframe id="youtube-frame" title="Vídeo do YouTube" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe></div><div id="pc-cursor"></div><div id="gaze-cursor"><div class="gaze-progress"></div></div>
 <div id="start">
   <div class="brand">HANDTRACK <span>LAB</span></div>
   <h2>Escolha como deseja usar</h2>
@@ -460,10 +461,37 @@ const hands3d=[0,1].map(()=>{
 });
 
 
-let gyroEnabled=false;
+let gyroEnabled=false,gazeEnabled=false,gazeTarget=null,gazeSince=0,gazeLastClick=0,gazeX=innerWidth/2,gazeY=innerHeight/2;
 const gyroEuler=new THREE.Euler(),gyroQ=new THREE.Quaternion(),gyroQ1=new THREE.Quaternion(-Math.sqrt(.5),0,0,Math.sqrt(.5)),gyroQ0=new THREE.Quaternion();
+let gazeBaseBeta=null,gazeBaseGamma=null;
+function processGaze(){
+  if(!gazeEnabled)return;
+  const el=document.elementFromPoint(gazeX,gazeY);
+  const target=el?.closest('button,select,input,[role="button"]');
+  const usable=target&&!target.disabled&&target.offsetParent!==null&&!target.closest('#gaze-cursor');
+  if(!usable){gazeTarget=null;gazeSince=0;$('gaze-cursor').classList.remove('active');$('gaze-status').textContent='Aponte para um botão ou controle.';return;}
+  if(target!==gazeTarget){gazeTarget=target;gazeSince=performance.now();}
+  const elapsed=performance.now()-gazeSince,progress=Math.min(1,elapsed/900);
+  $('gaze-cursor').classList.toggle('active',progress>0);
+  $('gaze-cursor').querySelector('.gaze-progress').style.transform='rotate('+(progress*360-90)+'deg)';
+  $('gaze-status').textContent='Selecionando: '+(target.textContent.trim()||target.getAttribute('aria-label')||'controle')+' — '+Math.ceil((900-elapsed)/100)/10+' s';
+  if(elapsed>=900&&performance.now()-gazeLastClick>650){
+    gazeLastClick=performance.now();target.click();gazeTarget=null;gazeSince=0;
+    $('gaze-status').textContent='Selecionado.';
+  }
+}
 function onDeviceOrientation(e){
   if(e.alpha==null||e.beta==null||e.gamma==null)return;
+  if(gazeEnabled){
+    if(gazeBaseBeta===null){gazeBaseBeta=e.beta;gazeBaseGamma=e.gamma;}
+    const orient=(screen.orientation&&screen.orientation.angle||window.orientation||0);
+    let dx=e.gamma-gazeBaseGamma,dy=e.beta-gazeBaseBeta;
+    if(orient===90){const q=dx;dx=dy;dy=-q;}else if(orient===270||orient===-90){const q=dx;dx=-dy;dy=q;}
+    gazeX=Math.max(22,Math.min(innerWidth-22,innerWidth/2+dx*13));
+    gazeY=Math.max(22,Math.min(innerHeight-22,innerHeight/2+dy*13));
+    $('gaze-cursor').style.left=gazeX+'px';$('gaze-cursor').style.top=gazeY+'px';
+    processGaze();
+  }
   const orient=(screen.orientation&&screen.orientation.angle||window.orientation||0)*Math.PI/180;
   gyroEuler.set(e.beta*Math.PI/180,e.alpha*Math.PI/180,-e.gamma*Math.PI/180,'YXZ');
   gyroQ.setFromEuler(gyroEuler);gyroQ.multiply(gyroQ1);
@@ -477,7 +505,8 @@ async function enableGyro(){
     if(permission!=='granted')throw new Error('Permissão do giroscópio não concedida.');
   }
   window.addEventListener('deviceorientation',onDeviceOrientation,true);gyroEnabled=true;
-  $('gyro-status').textContent='Giroscópio ativo: mova a cabeça para olhar ao redor.';
+  $('gyro-status').textContent='Giroscópio ativo: mova o aparelho para olhar ao redor.';
+  $('gaze-status').textContent='Giroscópio pronto. Ative o controle pelo olhar para selecionar controles.';
 }
 
 /* ---------- gestos ---------- */
@@ -699,6 +728,15 @@ $('auto-rotate').addEventListener('click',()=>{
   autoRotate=!autoRotate;$('auto-rotate').textContent=autoRotate?'Desativar giro automático':'Ativar giro automático';
 });
 $('gyro-enable').addEventListener('click',async()=>{try{await enableGyro();}catch(e){$('gyro-status').textContent=e.message;}});
+$('gaze-toggle').addEventListener('click',async()=>{
+  try{
+    if(!gyroEnabled)await enableGyro();
+    gazeEnabled=!gazeEnabled;gazeTarget=null;gazeSince=0;gazeBaseBeta=null;gazeBaseGamma=null;
+    $('gaze-toggle').textContent=gazeEnabled?'Desativar controle pelo olhar':'Ativar controle pelo olhar';
+    $('gaze-cursor').style.display=gazeEnabled?'block':'none';
+    $('gaze-status').textContent=gazeEnabled?'Mova o celular para apontar. Mantenha sobre um botão por 0,9 s.':'Controle pelo olhar desligado.';
+  }catch(e){$('gaze-status').textContent=e.message;}
+});
 $('wire-mode').addEventListener('click',()=>{
   wireMode=!wireMode;
   [heartModel,obrModel,roverModel,baseModel].forEach(g=>g.traverse(o=>{
@@ -712,7 +750,7 @@ $('fist-sensitivity').addEventListener('input',e=>{
   $('fist-value').textContent=fistSensitivity<1.10?'alta':fistSensitivity>1.22?'baixa':'média';
 });
 function stopExperience(){
-  tracking=false;window.removeEventListener('deviceorientation',onDeviceOrientation,true);gyroEnabled=false;cam.quaternion.identity();
+  tracking=false;window.removeEventListener('deviceorientation',onDeviceOrientation,true);gyroEnabled=false;gazeEnabled=false;gazeTarget=null;$('gaze-cursor').style.display='none';$('gaze-toggle').textContent='Ativar controle pelo olhar';cam.quaternion.identity();
   if(stream){stream.getTracks().forEach(track=>track.stop());stream=null;streamFace='';}
   video.pause();video.srcObject=null;bg.visible=false;$('youtube-frame').src='';$('youtube-screen').style.display='none';
   $('start').style.display='flex';
