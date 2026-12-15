@@ -723,36 +723,30 @@ async function loadEv3LDrawModel(){
     const group=await loader.partsCache.parseModel(modelText);
     loader.applyMaterialsToMesh(group,'16',loader.materialLibrary,true);
     loader.computeBuildingSteps(group);
-    try{
-        try{
-          stage='preparação da geometria do TRACK3R';
-          group.rotation.x=Math.PI;
-          group.updateMatrixWorld(true);
-          const bounds=new THREE.Box3().setFromObject(group);
-          const size=bounds.getSize(new THREE.Vector3());
-          const center=bounds.getCenter(new THREE.Vector3());
-          const maxDim=Math.max(size.x,size.y,size.z);
-          if(!Number.isFinite(maxDim)||maxDim<=0)throw new Error('O arquivo oficial não contém geometria válida.');
-          const scale=2.7/maxDim;
-          group.scale.setScalar(scale);
-          group.position.copy(center).multiplyScalar(-scale);
-          group.position.y+=.08;
-          group.traverse(obj=>{
-            if(obj.isMesh&&obj.material){
-              obj.material.roughness=.78;
-              obj.material.metalness=0;
-              obj.material.side=THREE.DoubleSide;
-              obj.material.needsUpdate=true;
-            }
-          });
-          for(const child of [...ev3Model.children])child.visible=false;
-          group.name='EV3_TRACK3R_LDraw_OMR';
-          ev3Model.add(group);
-          ev3LDrawLoaded=true;
-          resolve();
-        }catch(error){reject(error);}
-
-    }catch(error){throw error;}
+    stage='preparação da geometria do TRACK3R';
+    group.rotation.x=Math.PI;
+    group.updateMatrixWorld(true);
+    const bounds=new THREE.Box3().setFromObject(group);
+    const size=bounds.getSize(new THREE.Vector3());
+    const center=bounds.getCenter(new THREE.Vector3());
+    const maxDim=Math.max(size.x,size.y,size.z);
+    if(!Number.isFinite(maxDim)||maxDim<=0)throw new Error('O arquivo oficial não contém geometria válida.');
+    const scale=2.7/maxDim;
+    group.scale.setScalar(scale);
+    group.position.copy(center).multiplyScalar(-scale);
+    group.position.y+=.08;
+    group.traverse(obj=>{
+      if(obj.isMesh&&obj.material){
+        obj.material.roughness=.78;
+        obj.material.metalness=0;
+        obj.material.side=THREE.DoubleSide;
+        obj.material.needsUpdate=true;
+      }
+    });
+    for(const child of [...ev3Model.children])child.visible=false;
+    group.name='EV3_TRACK3R_LDraw_OMR';
+    ev3Model.add(group);
+    ev3LDrawLoaded=true;
     status.textContent='EV3 TRACK3R oficial carregado na cena. Autor do modelo: Philippe Hurbain. O Sketchfab continua disponível.';
     hud('EV3 TRACK3R carregado');
   }catch(error){
