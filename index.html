@@ -620,7 +620,8 @@ function onDeviceOrientation(e){
     gazeX=innerWidth/2;gazeY=innerHeight/2;
   }
   const orient=getDeviceScreenAngle()*Math.PI/180;
-  gyroEuler.set(e.beta*Math.PI/180,e.alpha*Math.PI/180,-e.gamma*Math.PI/180,'YXZ');
+  // Inverte somente o componente de inclinação lateral (gamma).
+  gyroEuler.set(e.beta*Math.PI/180,e.alpha*Math.PI/180,e.gamma*Math.PI/180,'YXZ');
   gyroQ.setFromEuler(gyroEuler);gyroQ.multiply(gyroQ1);
   gyroQ0.setFromAxisAngle(new THREE.Vector3(0,0,1),-orient);gyroQ.multiply(gyroQ0);
   // Calibra a direção inicial para o cenário começar à frente; depois o mundo permanece fixo.
@@ -628,9 +629,6 @@ function onDeviceOrientation(e){
   // Aplica a mudança de orientação no referencial do mundo (delta à esquerda).
   // Isso mantém os eixos da câmera alinhados com a orientação corrigida da tela.
   const relativeQ=gyroQ.clone().multiply(gyroReferenceQ).invert();
-  // Corrige apenas o eixo vertical da visão, mantendo o sentido horizontal.
-  const verticalCorrection=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),Math.PI);
-  relativeQ.multiply(verticalCorrection);
   cam.quaternion.copy(relativeQ);
   if(gazeEnabled)processGaze();
 }
