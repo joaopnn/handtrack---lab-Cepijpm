@@ -219,7 +219,7 @@ let activeScenario='lab';
 function chooseScenario(id){
   activeScenario=id;
   lab.visible=id==='lab';sakura.visible=id==='sakura';house.visible=id==='home';
-  bg.visible=id==='mixed'||(!VR&&id!=='home'&&id!=='sakura'&&id!=='lab');
+  bg.visible=id==='mixed'||(!VR&&id==='lab');
   $('youtube-screen').style.display=id==='home'?'block':'none';
   $('youtube-tools').style.display=id==='home'?'flex':'none';
   const info={lab:'Laboratório tecnológico original.',sakura:'Jardim calmo com cerejeiras, caminho e lanternas.',home:'Sala aconchegante. Cole um link do YouTube para exibir no telão.',mixed:'A câmera vira o fundo; os modelos 3D e as mãos ficam sobre a imagem real.'};
