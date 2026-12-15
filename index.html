@@ -679,6 +679,7 @@ let rx=.4,ry=.6,vx=0,vy=0,t=0,pinchPt=null,hist=[],cool=0,sel=null,grab=false;
 let pcPinchWas=false,pcLastClick=0,pcCursorX=innerWidth/2,pcCursorY=innerHeight/2;
 let pcSmoothX=pcCursorX,pcSmoothY=pcCursorY;
 let pcDragPt=null,pcDragSmooth=null,pcBpCooldown=0,gunWasActive=false,fistWasActive=false,fistSince=0;
+let pcZoomDistance=null;
 let fistSensitivity=1.12;
 function pick(pt){                    // peça mais perto do ponto da pinça
   const asp=VR?(innerWidth/2)/innerHeight:innerWidth/innerHeight;
@@ -764,7 +765,20 @@ hands.onResults(r=>{
   }else if(!VR){
     const lm=L[0];
     $('pc-cursor').style.opacity='0';
-    if(lm&&pinching){
+    // Duas mãos: a distância entre os centros controla o zoom do modelo inteiro.
+    if(L.length>=2){
+      const a=L[0][9],b=L[1][9];
+      const distance=Math.hypot(a.x-b.x,a.y-b.y);
+      if(pcZoomDistance!==null&&distance>0.04){
+        const factor=distance/pcZoomDistance;
+        const next=THREE.MathUtils.clamp(model.scale.x*factor,.65,2.2);
+        model.scale.setScalar(next);
+      }
+      pcZoomDistance=distance;
+      pcDragPt=null;pcDragSmooth=null;pcPinchWas=false;
+      status='afaste ou aproxime as duas mãos: zoom '+model.scale.x.toFixed(2)+'x';
+    }else if(lm&&pinching){
+      pcZoomDistance=null;
       // A primeira mão pode controlar o giro mesmo quando a outra também aparece na câmera.
       const rawPt={x:sx((lm[4].x+lm[8].x)/2),y:(lm[4].y+lm[8].y)/2};
       const pt=pcDragSmooth?{x:pcDragSmooth.x+(rawPt.x-pcDragSmooth.x)*.72,y:pcDragSmooth.y+(rawPt.y-pcDragSmooth.y)*.72}:rawPt;
@@ -777,8 +791,8 @@ hands.onResults(r=>{
       pcDragPt=pt;pcPinchWas=true;
       status='pinça e arraste: girando modelo';
     }else{
-      pcDragPt=null;pcDragSmooth=null;pcPinchWas=false;
-      status=L.length?'faça pinça e arraste para girar':'mostre uma ou duas mãos';
+      pcZoomDistance=null;pcDragPt=null;pcDragSmooth=null;pcPinchWas=false;
+      status=L.length?'mova as duas mãos para zoom ou faça pinça para girar':'mostre uma ou duas mãos';
     }
     pinchPt=null;grab=false;hist=[];
   }else if(pinching){                 // VR: pinça gira somente o modelo inteiro
@@ -860,7 +874,7 @@ async function getStream(){
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('Este navegador não disponibilizou acesso à câmera. Use HTTPS ou localhost.');
   stream=await navigator.mediaDevices.getUserMedia({
     audio:false,
-    video:{facingMode:{ideal:f},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30,max:30}}
+    video:{facingMode:{ideal:f},width:{ideal:640},height:{ideal:480},frameRate:{ideal:30,max:30}}
   });
   streamFace=f;
   return stream;
@@ -882,7 +896,7 @@ async function askCam(){
 }
 function toggleControls(){const open=!gazePanel3D.visible;gazePanel3D.visible=open;$('controls-panel').classList.toggle('open',open);if(open)setGazePanelPage('home');}
 function toggleBlueprint(){bp=!bp;hist=[];}
-function resetModel(){rx=.4;ry=.6;vx=vy=0;sel=null;pcDragPt=null;parts.forEach(p=>p.scale.setScalar(1));explodedParts.forEach(({mesh,base})=>mesh.position.copy(base));}
+function resetModel(){rx=.4;ry=.6;vx=vy=0;sel=null;pcDragPt=null;pcDragSmooth=null;pcZoomDistance=null;model.scale.setScalar(1);parts.forEach(p=>p.scale.setScalar(1));explodedParts.forEach(({mesh,base})=>mesh.position.copy(base));}
 $('object-select').addEventListener('change',e=>chooseObject(e.target.value));
 $('scenario-select').addEventListener('change',e=>chooseScenario(e.target.value));
 $('youtube-load').addEventListener('click',loadYoutube);
