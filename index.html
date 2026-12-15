@@ -800,7 +800,7 @@ hands.onResults(r=>{
   }else if(!VR){
     const lm=L[0];
     $('pc-cursor').style.opacity='0';
-    // Duas mãos: afastar e depois aproximar ativa/desativa o Blueprint.
+    // PC: afastar abre o Blueprint; voltar a aproximar até a distância inicial fecha.
     if(L.length>=2){
       const a=L[0][9],b=L[1][9];
       const distance=Math.hypot(a.x-b.x,a.y-b.y);
@@ -809,14 +809,19 @@ hands.onResults(r=>{
         pcBlueprintMaxDistance=distance;
       }else{
         pcBlueprintMaxDistance=Math.max(pcBlueprintMaxDistance,distance);
-        if(distance>pcBlueprintBaseDistance+.12)pcBlueprintSpread=true;
-        if(pcBlueprintSpread&&distance<pcBlueprintMaxDistance-.10&&now>pcBlueprintCooldown){
-          bp=!bp;hist=[];sel=null;grab=false;
-          pcBlueprintCooldown=now+1100;
-          pcBlueprintBaseDistance=null;pcBlueprintMaxDistance=0;pcBlueprintSpread=false;
-          status=bp?'blueprint aberto':'blueprint fechado';
+        if(!pcBlueprintSpread&&distance>pcBlueprintBaseDistance+.12){
+          pcBlueprintSpread=true;
+          if(!bp){bp=true;hist=[];sel=null;grab=false;}
+          status='blueprint aberto';
+        }else if(pcBlueprintSpread&&distance<pcBlueprintBaseDistance+.04){
+          if(bp){bp=false;hist=[];sel=null;grab=false;}
+          status='blueprint fechado';
+          pcBlueprintBaseDistance=distance;
+          pcBlueprintMaxDistance=distance;
+          pcBlueprintSpread=false;
+          pcBlueprintCooldown=now+350;
         }else{
-          status=pcBlueprintSpread?'aproxime as mãos para alternar o Blueprint':'afaste as mãos e depois aproxime';
+          status=pcBlueprintSpread?'aproxime as mãos para fechar o Blueprint':'afaste as mãos para abrir o Blueprint';
         }
       }
       pcDragPt=null;pcDragSmooth=null;pcPinchWas=false;
