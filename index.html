@@ -145,6 +145,7 @@ const gazeMenuTexture=new THREE.CanvasTexture(gazeMenuCanvas);
 gazeMenuFace.material.map=gazeMenuTexture;gazeMenuFace.material.color.set(0xffffff);
 gazeMenu3D.position.set(2.8,-2.05,-2.2);gazeMenu3D.lookAt(0,0,6);gazeMenu3D.visible=false;scene.add(gazeMenu3D);
 const gazeRaycaster=new THREE.Raycaster();
+let gyroReferenceQ=null;
 const DARK=new THREE.Color(0x0b0f1a),BLUE=new THREE.Color(0x0a3a8a),CZ=6,HZ=2,EYE=.07;
 scene.background=DARK.clone();
 scene.add(new THREE.AmbientLight(0xffffff,.7));
@@ -256,8 +257,15 @@ for(let x of [-6,6]){envBox(house,.12,2.6,.12,0x9b7154,x,-1.8,1);envSphere(house
 const roomAmbient=new THREE.AmbientLight(0xffe3c4,.8);house.add(roomAmbient);
 const roomLamp=new THREE.PointLight(0xffc98d,1.5,18);roomLamp.position.set(0,2.7,1);house.add(roomLamp);
 let activeScenario='lab';
+const mixedWorld=new THREE.Group();scene.add(mixedWorld);
 function chooseScenario(id){
   activeScenario=id;
+  // O menu pertence ao grupo 3D do cenário ativo, nunca à interface da tela.
+  const scenarioRoot=id==='lab'?lab:id==='sakura'?sakura:id==='home'?house:mixedWorld;
+  scenarioRoot.add(gazeMenu3D);
+  gazeMenu3D.position.set(2.8,-2.05,-2.2);
+  gazeMenu3D.rotation.set(0,0,0);
+  gazeMenu3D.lookAt(0,0,6);
   lab.visible=id==='lab';sakura.visible=id==='sakura';house.visible=id==='home';
   bg.visible=id==='mixed'||(!VR&&id==='lab');
   $('youtube-screen').style.display=id==='home'?'block':'none';
@@ -513,7 +521,10 @@ function onDeviceOrientation(e){
   gyroEuler.set(e.beta*Math.PI/180,e.alpha*Math.PI/180,-e.gamma*Math.PI/180,'YXZ');
   gyroQ.setFromEuler(gyroEuler);gyroQ.multiply(gyroQ1);
   gyroQ0.setFromAxisAngle(new THREE.Vector3(0,0,1),-orient);gyroQ.multiply(gyroQ0);
-  cam.quaternion.copy(gyroQ);
+  // Calibra a direção inicial para o cenário começar à frente; depois o mundo permanece fixo.
+  if(!gyroReferenceQ)gyroReferenceQ=gyroQ.clone().invert();
+  const relativeQ=gyroQ.clone().multiply(gyroReferenceQ);
+  cam.quaternion.copy(relativeQ);
   if(gazeEnabled)processGaze();
 }
 async function enableGyro(){
@@ -522,6 +533,7 @@ async function enableGyro(){
     const permission=await DeviceOrientationEvent.requestPermission();
     if(permission!=='granted')throw new Error('Permissão do giroscópio não concedida.');
   }
+  gyroReferenceQ=null;
   window.addEventListener('deviceorientation',onDeviceOrientation,true);gyroEnabled=true;
   $('gyro-status').textContent='Giroscópio ativo: mova o aparelho para olhar ao redor.';
   $('gaze-status').textContent='Giroscópio pronto. Ative o controle pelo olhar para selecionar controles.';
@@ -753,7 +765,7 @@ $('gaze-anchor').addEventListener('click',()=>{
 $('gaze-toggle').addEventListener('click',async()=>{
   try{
     if(!gyroEnabled)await enableGyro();
-    gazeEnabled=!gazeEnabled;gazeTarget=null;gazeSince=0;gazeBaseBeta=null;gazeBaseGamma=null;
+    gazeEnabled=!gazeEnabled;gazeTarget=null;gazeSince=0;gazeBaseBeta=null;gazeBaseGamma=null;gyroReferenceQ=null;
     $('gaze-toggle').textContent=gazeEnabled?'Desativar controle pelo olhar':'Ativar controle pelo olhar';
     $('gaze-cursor').style.display=gazeEnabled?'block':'none';
     $('gaze-anchor').classList.remove('visible');gazeMenu3D.visible=gazeEnabled;
@@ -774,7 +786,7 @@ $('fist-sensitivity').addEventListener('input',e=>{
   $('fist-value').textContent=fistSensitivity<1.10?'alta':fistSensitivity>1.22?'baixa':'média';
 });
 function stopExperience(){
-  tracking=false;window.removeEventListener('deviceorientation',onDeviceOrientation,true);gyroEnabled=false;gazeEnabled=false;gazeTarget=null;$('gaze-cursor').style.display='none';$('gaze-anchor').classList.remove('visible');gazeMenu3D.visible=false;$('gaze-toggle').textContent='Ativar controle pelo olhar';cam.quaternion.identity();
+  tracking=false;window.removeEventListener('deviceorientation',onDeviceOrientation,true);gyroEnabled=false;gazeEnabled=false;gyroReferenceQ=null;gazeTarget=null;$('gaze-cursor').style.display='none';$('gaze-anchor').classList.remove('visible');gazeMenu3D.visible=false;$('gaze-toggle').textContent='Ativar controle pelo olhar';cam.quaternion.identity();
   if(stream){stream.getTracks().forEach(track=>track.stop());stream=null;streamFace='';}
   video.pause();video.srcObject=null;bg.visible=false;$('youtube-frame').src='';$('youtube-screen').style.display='none';
   $('start').style.display='flex';
@@ -803,7 +815,7 @@ async function start(vr){
       try{
         await enableGyro();
         // No VR Box, o controle pelo olhar já inicia ligado por padrão.
-        gazeEnabled=true;gazeTarget=null;gazeSince=0;gazeBaseBeta=null;gazeBaseGamma=null;
+        gazeEnabled=true;gazeTarget=null;gazeSince=0;gazeBaseBeta=null;gazeBaseGamma=null;gyroReferenceQ=null;
         $('gaze-toggle').textContent='Desativar controle pelo olhar';
         $('gaze-cursor').style.display='block';
         $('gaze-cursor').style.left='50%';$('gaze-cursor').style.top='50%';
