@@ -133,6 +133,7 @@ const renderer=new THREE.WebGLRenderer({antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
 document.body.appendChild(renderer.domElement);
 const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(50,1,.1,50);
+scene.add(cam); // A câmera precisa estar na árvore da cena para que seus filhos (overlay das mãos) sejam renderizados.
 // Botão 3D discreto de menu, posicionado no canto inferior direito do mundo e visível em qualquer cenário.
 const gazeMenu3D=new THREE.Group();
 const gazeMenuBase=new THREE.Mesh(new THREE.BoxGeometry(.62,.25,.09),new THREE.MeshStandardMaterial({color:0x10283a,metalness:.45,roughness:.35,emissive:0x063447,emissiveIntensity:.55}));
