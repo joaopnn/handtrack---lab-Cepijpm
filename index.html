@@ -680,7 +680,6 @@ async function loadEv3LDrawModel(){
     // Aqui cada peça é procurada nas duas cópias públicas da mesma biblioteca.
     const parseCache=loader.partsCache.parseCache;
     parseCache.fetchData=async function(fileName){
-      const lower=fileName.toLowerCase();
       const relative=fileName.includes('/')?fileName.slice(0,fileName.lastIndexOf('/')+1)+fileName:'';
       const paths=[fileName,'parts/'+fileName,'p/'+fileName,'models/'+fileName,relative+fileName];
       const unique=[...new Set([...paths,...paths.map(p=>p.toLowerCase())])];
@@ -701,7 +700,6 @@ async function loadEv3LDrawModel(){
       throw new Error('Peça LDraw não encontrada ('+fileName+'): '+(lastError?.message||'falha de rede'));
     };
     stage='carregamento das cores LDraw';
-    stage='carregamento das cores LDraw';
     let colorsLoaded=false;
     for(const url of [
       'https://cdn.jsdelivr.net/gh/gkjohnson/ldraw-parts-library@master/complete/ldraw/LDConfig.ldr',
@@ -721,8 +719,11 @@ async function loadEv3LDrawModel(){
       try{const response=await fetch(url);if(response.ok){modelText=await response.text();if(modelText.includes('0 FILE 31313 - main.ldr'))break;modelText=null;}}catch(error){}
     }
     if(!modelText)throw new Error('Não foi possível obter o MPD completo do TRACK3R.');
-    await new Promise((resolve,reject)=>{
-      loader.parse(modelText,group=>{
+    stage='montagem completa das peças e submodelos';
+    const group=await loader.partsCache.parseModel(modelText);
+    loader.applyMaterialsToMesh(group,'16',loader.materialLibrary,true);
+    loader.computeBuildingSteps(group);
+    try{
         try{
           stage='preparação da geometria do TRACK3R';
           group.rotation.x=Math.PI;
@@ -750,10 +751,8 @@ async function loadEv3LDrawModel(){
           ev3LDrawLoaded=true;
           resolve();
         }catch(error){reject(error);}
-      },xhr=>{
-        if(xhr&&xhr.total)status.textContent='Baixando modelo EV3 TRACK3R: '+Math.round(xhr.loaded/xhr.total*100)+'%';
-      },error=>reject(error||new Error('O GitHub não conseguiu entregar o arquivo MPD.')));
-    });
+
+    }catch(error){throw error;}
     status.textContent='EV3 TRACK3R oficial carregado na cena. Autor do modelo: Philippe Hurbain. O Sketchfab continua disponível.';
     hud('EV3 TRACK3R carregado');
   }catch(error){
