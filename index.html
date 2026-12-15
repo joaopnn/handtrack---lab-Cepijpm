@@ -47,7 +47,7 @@ body.mono #pc-ui,body.mono #pc-cursor{display:block}
 .control-tag{font-size:10px;color:#86efac;margin-left:5px}
 .control-tag.soon{color:#fbbf24}
 @media(max-width:560px){.mode-grid{grid-template-columns:minmax(0,290px)}.mode-card{min-height:115px}}
-#youtube-screen{display:none;position:fixed;z-index:4;left:50%;top:47%;transform:translate(-50%,-50%);width:min(76vw,1050px);aspect-ratio:16/9;background:#080b12;border:12px solid #593c2c;border-radius:18px;box-shadow:0 18px 60px #000b;pointer-events:auto;overflow:hidden}#youtube-screen iframe{width:100%;height:100%;border:0}#youtube-tools{display:flex;gap:6px;margin-top:7px}#youtube-url{width:100%;min-width:0;box-sizing:border-box;padding:9px;border-radius:8px;background:#10243a;color:#e8f1ff;border:1px solid #315477}body.mono #youtube-screen{width:min(72vw,900px)}@media(max-width:560px){#youtube-screen{width:86vw;border-width:6px}#youtube-tools{flex-direction:column}}</style></head><body>
+#youtube-screen{display:none;position:fixed;z-index:4;left:50%;top:47%;transform:translate(-50%,-50%);width:min(76vw,1050px);aspect-ratio:16/9;background:#080b12;border:12px solid #593c2c;border-radius:18px;box-shadow:0 18px 60px #000b;pointer-events:auto;overflow:hidden}#youtube-screen iframe{width:100%;height:100%;border:0}#screen-actions{position:absolute;right:8px;top:8px;display:flex;gap:5px;z-index:2}#screen-actions button{padding:6px 9px;font-size:11px;opacity:.9}#screen-actions button:hover{opacity:1}#youtube-tools{display:flex;gap:6px;margin-top:7px}#youtube-url{width:100%;min-width:0;box-sizing:border-box;padding:9px;border-radius:8px;background:#10243a;color:#e8f1ff;border:1px solid #315477}body.mono #youtube-screen{width:min(72vw,900px)}@media(max-width:560px){#youtube-screen{width:86vw;border-width:6px}#youtube-tools{flex-direction:column}}</style></head><body>
 <video id="video" playsinline muted autoplay></video>
 <div class="hud" id="h1"></div><div class="hud" id="h2"></div>
 <div id="pc-ui">
@@ -94,7 +94,7 @@ body.mono #pc-ui,body.mono #pc-cursor{display:block}
     <div class="control-row"><b>🖱️ Botões na tela <span class="control-tag">ATIVO</span></b><small>Blueprint, centralizar e voltar também podem ser usados pelos botões.</small></div>
   </div>
 </div>
-<div id="youtube-screen"><iframe id="youtube-frame" title="Vídeo do YouTube" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe></div><div id="pc-cursor"></div>
+<div id="youtube-screen"><div id="screen-actions"><button id="screen-full" class="alt">Tela cheia</button><button id="screen-reload" class="alt">Recarregar</button><button id="screen-close" class="alt">Fechar</button></div><iframe id="youtube-frame" title="Vídeo do YouTube" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe></div><div id="pc-cursor"></div>
 <div id="start">
   <div class="brand">HANDTRACK <span>LAB</span></div>
   <h2>Escolha como deseja usar</h2>
@@ -192,6 +192,13 @@ for(let side of [-1,1])for(let z of [-12,-7,-2,3,8,13]){
   envSphere(sakura,.8,0xffd9e5,x,1.15,z,1.15,.78,1.05);
 }
 for(let z=-10;z<=10;z+=5){envBox(sakura,.18,1.3,.18,0x513c2b,-2.3,-2.45,z);envSphere(sakura,.42,0xffe7a3,-2.3,-1.65,z,.7,.7,.7);}
+ // Arbustos, flores baixas e pequenas pedras dão escala ao jardim.
+ for(let side of [-1,1])for(let z of [-11,-5,1,7,12]){
+   const x=side*7.2;
+   envSphere(sakura,.72,0x315b3b,x,-2.55,z,1.35,.62,1);
+   for(let k=0;k<4;k++)envSphere(sakura,.12,k%2?0xffd3df:0xfff0b5,x+(k-1.5)*.28,-2.05,z+((k%2)*.3),1,1,1);
+ }
+ for(let z of [-14,14])envBox(sakura,40,.15,.3,0x6e8c65,0,-2.95,z);
 const gardenLight=new THREE.AmbientLight(0xffe4ef,.6);sakura.add(gardenLight);
 const gardenSun=new THREE.DirectionalLight(0xffd8e7,1.05);gardenSun.position.set(-4,8,5);sakura.add(gardenSun);
 // Sala aconchegante: madeira, tapete, sofá, estantes, luminárias e telão frontal.
@@ -213,6 +220,25 @@ envBox(house,5.85,3.35,.08,0x080d17,0,.9,-4.88);
 envBox(house,5.35,2.95,.025,0x182a3c,0,.9,-4.82, new THREE.MeshBasicMaterial({color:0x152b40}));
 for(let x of [-8,8]){envBox(house,1.5,3,.45,0x70452f,x,-1.45,-4);for(let y of [-2.3,-1.3,-.3])envBox(house,1.35,.08,.5,0x9b7154,x,y,-3.7);}
 for(let x of [-6,6]){envBox(house,.12,2.6,.12,0x9b7154,x,-1.8,1);envSphere(house,.38,0xffd59a,x,-.35,1,.8,1,.8);}
+ // Janela com moldura e vidro, porta de entrada e detalhes de acabamento.
+ for(let x of [-6.2,6.2]){
+   envBox(house,2.5,2.15,.12,0x3c2925,x,.95,-9.62);
+   envBox(house,2.22,1.88,.035,0x6b9aa5,x,.98,-9.53,new THREE.MeshBasicMaterial({color:0x547d8c}));
+   envBox(house,.09,2,.06,0xe0c49b,x,.98,-9.48);
+   envBox(house,2.35,.09,.06,0xe0c49b,x,.98,-9.48);
+ }
+ envBox(house,1.65,3.15,.16,0x493027,0,-1.55,9.62);
+ envBox(house,1.42,2.9,.04,0x80543c,0,-1.55,9.51);
+ envSphere(house,.075,0xe6c58b,.52,-1.5,9.44,.8,.8,.8);
+ // Mesa de centro, livros, vasos e plantas para quebrar a aparência geométrica.
+ envBox(house,2.25,.16,1.25,0x79503a,0,-2.55,.25);
+ for(let x of [-.9,.9])for(let z of [-.2,.7])envBox(house,.09,.45,.09,0x4b3028,x,-2.82,z);
+ envBox(house,.65,.07,.42,0x33485a,-.48,-2.42,.2);
+ envBox(house,.55,.06,.38,0xb77b50,.42,-2.35,.2);
+ for(let x of [-8.2,8.2]){
+   envBox(house,.48,.62,.48,0x9b604b,x,-2.55,3.2);
+   for(let k=0;k<5;k++)envBox(house,.1,1.1+(k%2)*.35,.1,0x416b45,x+(k-2)*.13,-1.75,3.2+(k%2)*.12);
+ }
 const roomAmbient=new THREE.AmbientLight(0xffe3c4,.8);house.add(roomAmbient);
 const roomLamp=new THREE.PointLight(0xffc98d,1.5,18);roomLamp.position.set(0,2.7,1);house.add(roomLamp);
 let activeScenario='lab';
@@ -235,8 +261,8 @@ function youtubeId(raw){
 function loadYoutube(){
   const id=youtubeId($('youtube-url').value);
   if(!id){$('scenario-info').textContent='Link inválido. Use um link normal do YouTube ou um ID de vídeo.';return;}
-  $('youtube-frame').src='https://www.youtube-nocookie.com/embed/'+id+'?autoplay=0&rel=0';
-  $('scenario-info').textContent='Vídeo carregado no telão. Alguns vídeos não permitem reprodução incorporada.';
+  $('youtube-frame').src='https://www.youtube-nocookie.com/embed/'+id+'?autoplay=0&controls=1&rel=0';
+  $('scenario-info').textContent='Vídeo carregado. Use os controles do próprio YouTube para reproduzir, pausar e ajustar o volume. Alguns vídeos bloqueiam incorporação.';
 }
 
 /* modelo: peças sólidas + arestas (aparecem no blueprint) */
@@ -569,7 +595,7 @@ function frame(){
   if(autoRotate)ry+=.004;
   model.rotation.set(rx,ry,0);
   t+=((bp?1:0)-t)*.07;
-  scene.background.copy(DARK).lerp(BLUE,t);bgm.color.set(0xffffff).lerp(TINT,t*.85);
+  if(activeScenario==='lab'){scene.background.copy(DARK).lerp(BLUE,t);bgm.color.set(0xffffff).lerp(TINT,t*.85);}else{bgm.color.set(0xffffff);}
   parts.forEach(p=>{
     const u=p.userData;
     p.position.copy(u.base).addScaledVector(u.dir,t);
@@ -648,6 +674,9 @@ function resetModel(){rx=.4;ry=.6;vx=vy=0;sel=null;pcDragPt=null;parts.forEach(p
 $('object-select').addEventListener('change',e=>chooseObject(e.target.value));
 $('scenario-select').addEventListener('change',e=>chooseScenario(e.target.value));
 $('youtube-load').addEventListener('click',loadYoutube);
+$('screen-full').addEventListener('click',()=>{const f=$('youtube-frame');if(f.requestFullscreen)f.requestFullscreen().catch(()=>{$('scenario-info').textContent='Tela cheia não disponível neste navegador.';});});
+$('screen-reload').addEventListener('click',()=>{const f=$('youtube-frame');if(f.src){const src=f.src;f.src='';f.src=src;}else loadYoutube();});
+$('screen-close').addEventListener('click',()=>{$('youtube-frame').src='';$('youtube-screen').style.display='none';$('scenario-info').textContent='Telão fechado. Escolha Casa + telão para exibi-lo novamente.';});
 $('auto-rotate').addEventListener('click',()=>{
   autoRotate=!autoRotate;$('auto-rotate').textContent=autoRotate?'Desativar giro automático':'Ativar giro automático';
 });
