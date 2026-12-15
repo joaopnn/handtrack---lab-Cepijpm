@@ -627,7 +627,7 @@ function onDeviceOrientation(e){
   gyroQ0.setFromAxisAngle(new THREE.Vector3(0,0,1),-orient);gyroQ.multiply(gyroQ0);
   // Calibra a direção inicial para o cenário começar à frente; depois o mundo permanece fixo.
   if(!gyroReferenceQ)gyroReferenceQ=gyroQ.clone().invert();
-  const relativeQ=gyroReferenceQ.clone().multiply(gyroQ);
+  const relativeQ=gyroQ.clone().multiply(gyroReferenceQ);
   cam.quaternion.copy(relativeQ);
   if(gazeEnabled)processGaze();
 }
