@@ -86,6 +86,8 @@ body.mono #pc-ui,body.mono #pc-cursor{display:block}
       </select><small id="object-info">Modelo modular para explorar em 3D.</small>
       <div id="ev3-photo-gallery" style="display:none">
         <button type="button" class="alt" style="width:100%;margin:8px 0" onclick="openEv3RealModel()">Abrir modelo 3D real do robô EV3</button>
+        <button type="button" class="alt" style="width:100%;margin:8px 0" onclick="loadEv3LDrawModel()">Carregar robô LEGO 3D na cena</button>
+        <small id="ev3-ldraw-status" style="display:block;line-height:1.5;margin:0 0 8px">Modelo alternativo LDraw da comunidade. O botão do Sketchfab continua disponível.</small>
         <div class="ev3-photo-grid">
           <a href="https://commons.wikimedia.org/wiki/File:Lego_Mindstorms_EV3_brick.jpg" target="_blank" rel="noopener"><img loading="lazy" src="https://upload.wikimedia.org/wikipedia/commons/f/fd/Lego_Mindstorms_EV3_brick.jpg" alt="Bloco inteligente EV3"><span>Bloco EV3</span></a>
           <a href="https://commons.wikimedia.org/wiki/File:EV3_Large_Motor.jpg" target="_blank" rel="noopener"><img loading="lazy" src="https://upload.wikimedia.org/wikipedia/commons/9/9e/EV3_Large_Motor.jpg" alt="Motor grande EV3"><span>Motor grande</span></a>
@@ -654,6 +656,63 @@ function closeEv3RealModel(){
   const viewer=$('ev3-real-viewer'),frame=$('ev3-real-iframe');
   if(viewer)viewer.classList.remove('open');
   if(frame)frame.src='about:blank';
+}
+
+/* Modelo alternativo: montagem EV3 comunitária em formato aberto LDraw. */
+let ev3LDrawLoaded=false,ev3LDrawLoading=false;
+async function loadEv3LDrawModel(){
+  const status=$('ev3-ldraw-status');
+  if(ev3LDrawLoaded){status.textContent='Modelo LDraw já carregado na cena. O Sketchfab continua disponível no botão acima.';return;}
+  if(ev3LDrawLoading)return;
+  ev3LDrawLoading=true;
+  status.textContent='Carregando biblioteca de peças LEGO e montagem LDraw…';
+  try{
+    const [{LDrawLoader},{LDrawConditionalLineMaterial}]=await Promise.all([
+      import('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/jsm/loaders/LDrawLoader.js'),
+      import('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/jsm/materials/LDrawConditionalLineMaterial.js')
+    ]);
+    const loader=new LDrawLoader();
+    loader.setConditionalLineMaterial(LDrawConditionalLineMaterial);
+    const library='https://raw.githubusercontent.com/gkjohnson/ldraw-parts-library/master/complete/ldraw/';
+    loader.setPartsLibraryPath(library);
+    await loader.preloadMaterials(library+'colors/ldcfgalt.ldr');
+    await new Promise((resolve,reject)=>{
+      loader.load('https://robocatz.com/models/SquareBot1.ldr',group=>{
+        try{
+          group.rotation.x=Math.PI;
+          group.updateMatrixWorld(true);
+          const bounds=new THREE.Box3().setFromObject(group);
+          const size=bounds.getSize(new THREE.Vector3());
+          const center=bounds.getCenter(new THREE.Vector3());
+          const maxDim=Math.max(size.x,size.y,size.z);
+          if(!Number.isFinite(maxDim)||maxDim<=0)throw new Error('O arquivo LDraw não contém geometria válida.');
+          const scale=2.7/maxDim;
+          group.scale.setScalar(scale);
+          group.position.copy(center).multiplyScalar(-scale);
+          group.position.y+=.08;
+          group.traverse(obj=>{
+            if(obj.isMesh&&obj.material){
+              obj.material.roughness=.62;
+              obj.material.metalness=.08;
+            }
+          });
+          for(const child of [...ev3Model.children])child.visible=false;
+          group.name='EV3_LDraw_Community_Robot';
+          ev3Model.add(group);
+          ev3LDrawLoaded=true;
+          resolve();
+        }catch(error){reject(error);}
+      },undefined,reject);
+    });
+    status.textContent='Robô comunitário LDraw carregado na cena. Modelo simplificado preservado como alternativa; Sketchfab também continua disponível.';
+    hud('robô LEGO LDraw carregado');
+  }catch(error){
+    console.warn('Falha ao carregar modelo LDraw:',error);
+    status.textContent='Não foi possível carregar o modelo externo (pode ser bloqueio CORS ou da biblioteca). O modelo EV3 atual e o botão do Sketchfab foram mantidos.';
+    hud('falha ao carregar LDraw — modelo anterior mantido');
+  }finally{
+    ev3LDrawLoading=false;
+  }
 }
 /* Blueprint universal: contornos técnicos para cada peça de cada modelo. */
 const blueprintLines=new THREE.Group();model.add(blueprintLines);
