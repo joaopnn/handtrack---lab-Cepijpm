@@ -258,8 +258,9 @@ function chooseObject(id){
 }
 /* Blueprint universal: contornos técnicos para cada peça de cada modelo. */
 const blueprintLines=new THREE.Group();model.add(blueprintLines);
-const blueprintMaterials=[];
+const blueprintMaterials=[],explodedParts=[];
 [baseModel,heartModel,obrModel,roverModel].forEach(group=>{
+  let meshIndex=0;
   group.traverse(obj=>{
     if(!obj.isMesh||!obj.geometry)return;
     const line=new THREE.LineSegments(new THREE.EdgesGeometry(obj.geometry,18),
@@ -268,6 +269,16 @@ const blueprintMaterials=[];
     // A linha acompanha a peça sem alterar sua geometria original.
     obj.add(line);line.position.set(0,0,0);line.quaternion.identity();line.scale.set(1,1,1);
     line.userData.blueprint=true;blueprintMaterials.push(line.material);
+    if(group!==baseModel){
+      const base=obj.position.clone(),dir=base.clone();
+      if(dir.length()<.18){
+        const angle=meshIndex*2.399963;
+        dir.set(Math.cos(angle),.35+((meshIndex%3)*.25),Math.sin(angle));
+      }
+      dir.normalize();
+      explodedParts.push({mesh:obj,base,dir});
+    }
+    meshIndex++;
   });
 });
 /* extras do blueprint: grade, eixos e caixa de medidas */
@@ -416,6 +427,10 @@ function frame(){
     p.material.opacity=on?1:1-.92*t;p.material.depthWrite=on||t<.5;u.e.material.opacity=t;
     p.material.emissive.set(on?0x8a6a00:0);p.scale.setScalar(p.scale.x+((on?1.5:1)-p.scale.x)*.15);
   });
+  // No blueprint, os componentes dos modelos adicionais se afastam para revelar a montagem.
+  explodedParts.forEach(({mesh,base,dir})=>{
+    mesh.position.copy(base).addScaledVector(dir,t*.72);
+  });
   grid.material.opacity=t*.7;cage.material.opacity=t*.8;axes.material.opacity=t*.9;
   blueprintMaterials.forEach(mat=>{mat.opacity=t*.95;});
   const w=innerWidth,h=innerHeight;
@@ -479,7 +494,7 @@ async function askCam(){
 }
 function toggleControls(){$('controls-panel').classList.toggle('open');}
 function toggleBlueprint(){bp=!bp;hist=[];}
-function resetModel(){rx=.4;ry=.6;vx=vy=0;sel=null;pcDragPt=null;parts.forEach(p=>p.scale.setScalar(1));}
+function resetModel(){rx=.4;ry=.6;vx=vy=0;sel=null;pcDragPt=null;parts.forEach(p=>p.scale.setScalar(1));explodedParts.forEach(({mesh,base})=>mesh.position.copy(base));}
 $('object-select').addEventListener('change',e=>chooseObject(e.target.value));
 $('auto-rotate').addEventListener('click',()=>{
   autoRotate=!autoRotate;$('auto-rotate').textContent=autoRotate?'Desativar giro automático':'Ativar giro automático';
