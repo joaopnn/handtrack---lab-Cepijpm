@@ -599,7 +599,7 @@ function processGaze(){
   $('gaze-status').textContent='Selecionando: '+gazeLabel+' — '+Math.ceil((900-elapsed)/100)/10+' s';
   if(elapsed>=900&&performance.now()-gazeLastClick>650){
     gazeLastClick=performance.now();
-    if(target==='3d-menu'){gazePanel3D.visible=!gazePanel3D.visible;$('controls-panel').classList.toggle('open',gazePanel3D.visible);}
+    if(target==='3d-menu'){toggleControls();}
     else if(target?.userData?.gazeAction!==undefined)runGazePanelAction(target.userData.gazeAction);
     else target.click();
     gazeTarget=null;gazeSince=0;$('gaze-status').textContent='Selecionado.';
