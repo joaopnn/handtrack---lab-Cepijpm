@@ -676,7 +676,7 @@ async function loadEv3LDrawModel(){
     const library='https://raw.githubusercontent.com/gkjohnson/ldraw-parts-library/master/complete/ldraw/';
     loader.setPartsLibraryPath(library);
     stage='carregamento das cores LDraw';
-    await loader.preloadMaterials('https://raw.githubusercontent.com/gkjohnson/ldraw-parts-library/master/colors/ldcfgalt.ldr');
+    await loader.preloadMaterials('https://raw.githubusercontent.com/gkjohnson/ldraw-parts-library/master/complete/ldraw/LDConfig.ldr');
     stage='download do modelo EV3 TRACK3R espelhado no GitHub';
     // Cópia do MPD original do OMR (Philippe Hurbain), publicada em repositório
     // que permite acesso cross-origin; elimina o endpoint OMR e proxies CORS instáveis.
@@ -698,8 +698,10 @@ async function loadEv3LDrawModel(){
           group.position.y+=.08;
           group.traverse(obj=>{
             if(obj.isMesh&&obj.material){
-              obj.material.roughness=.62;
-              obj.material.metalness=.08;
+              obj.material.roughness=.78;
+              obj.material.metalness=0;
+              obj.material.side=THREE.DoubleSide;
+              obj.material.needsUpdate=true;
             }
           });
           for(const child of [...ev3Model.children])child.visible=false;
