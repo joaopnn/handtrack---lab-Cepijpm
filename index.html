@@ -171,6 +171,10 @@ function drawGazeRow(row,label){
   x.fillStyle='#b9f4ff';x.font='bold 34px system-ui';x.textAlign='center';x.textBaseline='middle';x.fillText(label,256,56);
   row.texture.needsUpdate=true;
 }
+// Cria os cinco botões 3D do painel. Sem estas instâncias, só o fundo preto aparece.
+const gazeInitialY=[.64,.32,0,-.32,-.64];
+const gazeInitialLabels=['OBJETOS','CENARIOS','FERRAMENTAS','MAIS CONTROLES','FECHAR MENU'];
+gazeInitialLabels.forEach((label,index)=>makeGazeRow(label,gazeInitialY[index],index));
 let gazePage='home';
 const gazePages={
   home:['OBJETOS','CENARIOS','FERRAMENTAS','MAIS CONTROLES','FECHAR MENU'],
