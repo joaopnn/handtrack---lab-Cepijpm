@@ -601,17 +601,13 @@ function processGaze(){
   }
 }
 function getDeviceScreenAngle(){
-  let angle=Number((screen.orientation&&screen.orientation.angle)??window.orientation??0);
-  // Alguns navegadores reportam 0° em paisagem. Use a orientação legada
-  // ou o tipo da tela para distinguir landscape-primary de secondary.
-  if(innerWidth>innerHeight&&angle===0){
-    const legacy=Number(window.orientation);
-    const type=String(screen.orientation?.type||'');
-    if(Math.abs(legacy)===90)angle=legacy;
-    else if(type==='landscape-primary')angle=90;
-    else if(type==='landscape-secondary')angle=270;
-  }
-  return angle;
+  // Use o ângulo informado pelo sensor de orientação da tela.
+  // Não deduza 90° apenas por estar em paisagem: em landscape-primary,
+  // vários navegadores reportam corretamente 0°.
+  const value=screen.orientation?.angle;
+  if(Number.isFinite(value))return value;
+  const legacy=Number(window.orientation);
+  return Number.isFinite(legacy)?legacy:0;
 }
 function onDeviceOrientation(e){
   if(e.alpha==null||e.beta==null||e.gamma==null)return;
