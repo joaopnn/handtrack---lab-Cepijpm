@@ -61,7 +61,18 @@ body.mono #pc-ui,body.mono #pc-cursor{display:block}
 <div id="controls-menu">
   <button onclick="toggleControls()">Controles</button>
   <div id="controls-panel">
-    <h3>Controles por gestos</h3>
+    <h3>Controles e laboratório</h3>
+    <div class="control-row"><b>🔬 Escolher objeto</b>
+      <select id="object-select" style="width:100%;margin-top:7px;background:#14243b;color:#e8f1ff;border:1px solid #315477">
+        <option value="core">Modelo original</option><option value="heart">Coração humano</option>
+        <option value="obr">Robô de competição OBR</option><option value="rover">Rover explorador</option>
+      </select><small id="object-info">Modelo modular para explorar em 3D.</small>
+    </div>
+    <div class="control-row"><b>⚙️ Ferramentas</b>
+      <button id="auto-rotate" class="alt" style="width:100%;margin:6px 0">Ativar giro automático</button>
+      <button id="wire-mode" class="alt" style="width:100%">Alternar visão técnica</button>
+      <small>Giro automático e visão técnica podem ser ligados ou desligados.</small>
+    </div>
     <div class="control-row"><b>🤏 Pinça com uma mão <span class="control-tag">ATIVO</span></b><small>Segure e arraste para girar o modelo.</small></div>
     <div class="control-row"><b>👉 Arminhas com as duas mãos <span class="control-tag">ATIVO</span></b><small>Abre e fecha o blueprint, tanto no VR quanto no PC. É o único gesto que alterna o blueprint.</small></div>
     <div class="control-row"><b>✊ Dois punhos fechados <span class="control-tag">ATIVO</span></b><small>Mantenha os dois punhos fechados por um instante para centralizar o modelo.</small></div>
@@ -71,7 +82,7 @@ body.mono #pc-ui,body.mono #pc-cursor{display:block}
       <input id="fist-sensitivity" type="range" min="1.04" max="1.30" step="0.02" value="1.12" style="width:100%;accent-color:#22d3ee">
       <small>Mais alto = gesto reconhecido com mais facilidade.</small>
     </div>
-    <div class="control-row"><b>🤏 Pinça com uma mão <span class="control-tag">ATIVO</span></b><small>Arraste para girar o modelo.</small></div>
+
     <div class="control-row"><b>🖱️ Botões na tela <span class="control-tag">ATIVO</span></b><small>Blueprint, centralizar e voltar também podem ser usados pelos botões.</small></div>
   </div>
 </div>
@@ -123,13 +134,17 @@ const TINT=new THREE.Color(0x2a5fb8);
 
 /* modelo: peças sólidas + arestas (aparecem no blueprint) */
 const model=new THREE.Group();scene.add(model);
+const baseModel=new THREE.Group();model.add(baseModel);
+const heartModel=new THREE.Group(),obrModel=new THREE.Group(),roverModel=new THREE.Group();
+model.add(heartModel,obrModel,roverModel);
+heartModel.visible=obrModel.visible=roverModel.visible=false;
 const parts=[];
 function part(geo,color,pos,dir,rot){
   const m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color,metalness:.3,roughness:.5,transparent:true}));
   m.position.set(...pos);if(rot)m.rotation.set(...rot);
   const e=new THREE.LineSegments(new THREE.EdgesGeometry(geo,1),new THREE.LineBasicMaterial({color:0xbfe9ff,transparent:true,opacity:0}));
   m.add(e);m.userData={base:new THREE.Vector3(...pos),dir:new THREE.Vector3(...dir),e};
-  model.add(m);parts.push(m);
+  baseModel.add(m);parts.push(m);
 }
 part(new THREE.BoxGeometry(1,1,1),0xff8a3d,[0,0,0],[0,0,0]);
 part(new THREE.TorusGeometry(.95,.1,12,40),0x22d3ee,[0,0,0],[0,.9,0],[Math.PI/2,0,0]);
@@ -138,6 +153,73 @@ part(new THREE.CylinderGeometry(.3,.45,.4,20),0x94a3b8,[0,-.7,0],[0,-1.1,0]);
 [[1,1],[1,-1],[-1,1],[-1,-1]].forEach(([x,z])=>part(new THREE.BoxGeometry(.3,.3,.3),0xa78bfa,[x*.75,0,z*.75],[x*.8,0,z*.8]));
 
 ['Núcleo','Anel','Esfera','Base','Módulo 1','Módulo 2','Módulo 3','Módulo 4'].forEach((n,i)=>parts[i].userData.name=n);
+
+/* Biblioteca de objetos 3D adicionais */
+function solid(group,geo,color,pos,rot=[0,0,0]){
+  const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color,metalness:.3,roughness:.45}));
+  mesh.position.set(...pos);mesh.rotation.set(...rot);group.add(mesh);return mesh;
+}
+function tube(group,a,b,r,color){
+  const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),delta=new THREE.Vector3().subVectors(B,A);
+  const mesh=solid(group,new THREE.CylinderGeometry(r*.8,r,delta.length(),12),color,A.clone().add(B).multiplyScalar(.5).toArray());
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());return mesh;
+}
+// Coração humano didático simplificado, com vasos principais.
+{
+  const sh=new THREE.Shape();
+  sh.moveTo(0,-.62);sh.bezierCurveTo(-.25,-.35,-.92,.15,-.72,.68);
+  sh.bezierCurveTo(-.55,1.12,-.08,1.02,0,.62);
+  sh.bezierCurveTo(.22,1.05,.72,1.08,.82,.58);
+  sh.bezierCurveTo(.94,.12,.28,-.38,0,-.62);
+  const heart=new THREE.Mesh(new THREE.ExtrudeGeometry(sh,{depth:.42,bevelEnabled:true,bevelSegments:3,steps:1,bevelSize:.08,bevelThickness:.08}),new THREE.MeshStandardMaterial({color:0xb91c3b,roughness:.48}));
+  heart.position.set(0,-.1,-.2);heartModel.add(heart);
+  tube(heartModel,[-.28,.65,0],[-.34,1.35,0],.13,0x2563eb);
+  tube(heartModel,[.25,.62,0],[.35,1.28,0],.14,0xdc2626);
+  tube(heartModel,[.35,1.18,0],[.62,1.42,0],.09,0xdc2626);
+  tube(heartModel,[-.34,1.2,0],[-.58,1.42,0],.09,0x2563eb);
+}
+// Robô conceitual de competição OBR, sem copiar um robô vencedor específico.
+{
+  const blue=0x1677c8,dark=0x172b45,accent=0xfbbf24;
+  solid(obrModel,new THREE.BoxGeometry(1.45,.28,1.05),dark,[0,-.35,0]);
+  solid(obrModel,new THREE.BoxGeometry(1.12,.34,.78),blue,[0,-.05,0]);
+  solid(obrModel,new THREE.BoxGeometry(.48,.16,.58),0x94a3b8,[0,.2,-.08]);
+  solid(obrModel,new THREE.BoxGeometry(.28,.16,.18),accent,[0,.22,.28]);
+  for(const x of [-.72,.72])for(const z of [-.38,.38]){
+    solid(obrModel,new THREE.CylinderGeometry(.23,.23,.16,20),0x111827,[x,-.42,z],[0,0,Math.PI/2]);
+    solid(obrModel,new THREE.CylinderGeometry(.09,.09,.17,16),0x64748b,[x,-.42,z],[0,0,Math.PI/2]);
+  }
+  solid(obrModel,new THREE.CylinderGeometry(.07,.09,.48,12),0x94a3b8,[0,.48,-.12]);
+  solid(obrModel,new THREE.BoxGeometry(.48,.2,.22),dark,[0,.72,-.12]);
+  for(const x of [-.15,.15])solid(obrModel,new THREE.SphereGeometry(.075,12,10),0x22d3ee,[x,.73,.01]);
+  solid(obrModel,new THREE.BoxGeometry(.75,.09,.18),accent,[0,-.28,.63]);
+}
+// Rover explorador com seis rodas e antena.
+{
+  solid(roverModel,new THREE.BoxGeometry(1.45,.28,.9),0xcbd5e1,[0,-.1,0]);
+  solid(roverModel,new THREE.BoxGeometry(.72,.38,.62),0x2563eb,[0,.22,-.02]);
+  solid(roverModel,new THREE.BoxGeometry(.52,.05,.42),0xfacc15,[0,.44,-.02]);
+  for(const x of [-.72,0,.72])for(const z of [-.52,.52]){
+    solid(roverModel,new THREE.CylinderGeometry(.2,.2,.14,18),0x1f2937,[x,-.25,z],[0,0,Math.PI/2]);
+    solid(roverModel,new THREE.CylinderGeometry(.07,.07,.15,12),0x94a3b8,[x,-.25,z],[0,0,Math.PI/2]);
+  }
+  tube(roverModel,[0,.35,-.2],[0,.95,-.2],.025,0x22d3ee);
+  solid(roverModel,new THREE.SphereGeometry(.1,12,10),0xf97316,[0,1,-.2]);
+}
+const objectInfo={
+  core:'Modelo modular original: núcleo, anel e módulos.',
+  heart:'Modelo anatômico didático simplificado; não representa todos os detalhes do órgão real.',
+  obr:'Robô conceitual de competição: chassi, rodas, sensores, torre e pá frontal. Não é uma réplica oficial de um campeão.',
+  rover:'Veículo explorador com seis rodas, cabine, painel e antena.'
+};
+let activeObject='core',autoRotate=false,wireMode=false;
+function chooseObject(id){
+  activeObject=id;baseModel.visible=id==='core';heartModel.visible=id==='heart';
+  obrModel.visible=id==='obr';roverModel.visible=id==='rover';
+  bp=false;sel=null;grab=false;resetModel();
+  $('object-info').textContent=objectInfo[id]||'';
+  hud('objeto: '+({core:'modelo original',heart:'coração humano',obr:'robô OBR',rover:'rover'}[id]));
+}
 /* extras do blueprint: grade e caixa de medidas */
 const grid=new THREE.GridHelper(8,16,0x9fd4ff,0x4f8fd8);grid.position.y=-2.1;
 grid.material.transparent=true;grid.material.opacity=0;scene.add(grid);
@@ -275,6 +357,7 @@ hands.onResults(r=>{
 function frame(){
   requestAnimationFrame(frame);
   if(!pinchPt){rx+=vx;ry+=vy;vx*=.94;vy*=.94;}
+  if(autoRotate)ry+=.004;
   model.rotation.set(rx,ry,0);
   t+=((bp?1:0)-t)*.07;
   scene.background.copy(DARK).lerp(BLUE,t);bgm.color.set(0xffffff).lerp(TINT,t*.85);
@@ -348,6 +431,17 @@ async function askCam(){
 function toggleControls(){$('controls-panel').classList.toggle('open');}
 function toggleBlueprint(){bp=!bp;hist=[];}
 function resetModel(){rx=.4;ry=.6;vx=vy=0;sel=null;pcDragPt=null;parts.forEach(p=>p.scale.setScalar(1));}
+$('object-select').addEventListener('change',e=>chooseObject(e.target.value));
+$('auto-rotate').addEventListener('click',()=>{
+  autoRotate=!autoRotate;$('auto-rotate').textContent=autoRotate?'Desativar giro automático':'Ativar giro automático';
+});
+$('wire-mode').addEventListener('click',()=>{
+  wireMode=!wireMode;
+  [heartModel,obrModel,roverModel,baseModel].forEach(g=>g.traverse(o=>{
+    if(o.isMesh&&o.material)o.material.wireframe=wireMode;
+  }));
+  $('wire-mode').textContent=wireMode?'Desativar visão técnica':'Alternar visão técnica';
+});
 $('fist-sensitivity').addEventListener('input',e=>{
   fistSensitivity=Number(e.target.value);
   $('fist-value').textContent=fistSensitivity<1.10?'alta':fistSensitivity>1.22?'baixa':'média';
