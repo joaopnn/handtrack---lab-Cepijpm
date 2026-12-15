@@ -628,6 +628,9 @@ function onDeviceOrientation(e){
   // Aplica a mudança de orientação no referencial do mundo (delta à esquerda).
   // Isso mantém os eixos da câmera alinhados com a orientação corrigida da tela.
   const relativeQ=gyroQ.clone().multiply(gyroReferenceQ).invert();
+  // Corrige apenas o eixo vertical da visão, mantendo o sentido horizontal.
+  const verticalCorrection=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),Math.PI);
+  relativeQ.multiply(verticalCorrection);
   cam.quaternion.copy(relativeQ);
   if(gazeEnabled)processGaze();
 }
