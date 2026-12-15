@@ -46,7 +46,7 @@ body.mono #pc-ui,body.mono #pc-cursor{display:block}
     <button onclick="resetModel()">Centralizar</button>
     <button onclick="stopExperience()">Voltar</button>
   </div>
-  <div id="pc-hint">Mova o indicador para controlar o cursor. Faça uma pinça com polegar e indicador para clicar nos controles.</div>
+  <div id="pc-hint">PC: faça pinça e arraste para girar. Use as duas mãos para aproximar/afastar. Faça pinça com as duas mãos ao mesmo tempo para alternar o blueprint.</div>
 </div>
 <div id="pc-cursor"></div>
 <div id="start">
@@ -133,6 +133,7 @@ const hands3d=[0,1].map(()=>{
 let rx=.4,ry=.6,vx=0,vy=0,t=0,pinchPt=null,hist=[],cool=0,sel=null,grab=false;
 let pcPinchWas=false,pcLastClick=0,pcCursorX=innerWidth/2,pcCursorY=innerHeight/2;
 let pcSmoothX=pcCursorX,pcSmoothY=pcCursorY;
+let pcDragPt=null,pcTwoHandBase=null,pcZoomBase=1,pcTwoPinchWas=false,pcBpCooldown=0;
 function pick(pt){                    // peça mais perto do ponto da pinça
   const asp=VR?(innerWidth/2)/innerHeight:innerWidth/innerHeight;
   cam.aspect=asp;cam.updateProjectionMatrix();cam.position.set(0,0,CZ);cam.updateMatrixWorld();
@@ -165,31 +166,37 @@ hands.onResults(r=>{
 
   if(!VR){
     const lm=L[0];
-    if(lm){
-      // Cursor ancorado na ponta do indicador, com suavização para reduzir tremor.
-      pcCursorX=sx(lm[8].x)*innerWidth;
-      pcCursorY=lm[8].y*innerHeight;
-      pcSmoothX+=(pcCursorX-pcSmoothX)*.42;
-      pcSmoothY+=(pcCursorY-pcSmoothY)*.42;
-      const cursor=$('pc-cursor');
-      cursor.style.left=pcSmoothX+'px';
-      cursor.style.top=pcSmoothY+'px';
-      cursor.style.opacity='1';
-      const isPinching=!!pinching;
-      cursor.classList.toggle('pinching',isPinching);
-      // Um clique por pinça, evitando repetição enquanto os dedos ficam unidos.
-      if(isPinching&&!pcPinchWas&&now-pcLastClick>500){
-        pcLastClick=now;
-        const target=document.elementFromPoint(pcSmoothX,pcSmoothY);
-        const button=target&&target.closest('button');
-        if(button&&!button.disabled)button.click();
+    $('pc-cursor').style.opacity='0';
+    if(L.length>=2){
+      // Duas mãos controlam o zoom pela distância entre os nós centrais.
+      const span=d(L[0][9],L[1][9]);
+      if(pcTwoHandBase===null){pcTwoHandBase=span;pcZoomBase=model.scale.x;}
+      const zoom=THREE.MathUtils.clamp(pcZoomBase*(span/Math.max(pcTwoHandBase,.001)),.65,1.7);
+      model.scale.setScalar(model.scale.x+(zoom-model.scale.x)*.22);
+      // Pinça simultânea nas duas mãos alterna o blueprint sem exigir mouse.
+      const bothPinching=L.slice(0,2).every(hand=>d(hand[4],hand[8])/d(hand[0],hand[9])<.30);
+      if(bothPinching&&!pcTwoPinchWas&&now>pcBpCooldown){
+        bp=!bp;pcBpCooldown=now+1000;hist=[];sel=null;
       }
-      pcPinchWas=isPinching;
-      status=isPinching?'pinça detectada':'indicador rastreado • pinça para clicar';
+      pcTwoPinchWas=bothPinching;
+      pcDragPt=null;pcPinchWas=false;
+      status=bothPinching?(bp?'blueprint ligado':'blueprint desligado'):'duas mãos: distância controla o zoom';
     }else{
-      pcPinchWas=false;
-      $('pc-cursor').style.opacity='.2';
-      status='mostre uma mão para ativar o cursor';
+      pcTwoHandBase=null;pcTwoPinchWas=false;
+      if(lm&&pinching){
+        // Pinça com uma mão e arraste para girar o modelo.
+        const pt={x:sx((lm[4].x+lm[8].x)/2),y:(lm[4].y+lm[8].y)/2};
+        if(pcDragPt){
+          const dx=pt.x-pcDragPt.x,dy=pt.y-pcDragPt.y;
+          ry+=dx*5.5;rx+=dy*5.5;
+          vx=vy=0;
+        }
+        pcDragPt=pt;pcPinchWas=true;
+        status='pinça e arraste: girando modelo';
+      }else{
+        pcDragPt=null;pcPinchWas=false;
+        status=lm?'faça pinça e arraste para girar':'mostre uma ou duas mãos';
+      }
     }
     pinchPt=null;grab=false;hist=[];
   }else if(pinching){                 // VR: pinça gira o modelo
@@ -293,7 +300,7 @@ async function askCam(){
   }catch(e){s.textContent=camMsg(e);}
 }
 function toggleBlueprint(){bp=!bp;hist=[];}
-function resetModel(){rx=.4;ry=.6;vx=vy=0;sel=null;parts.forEach(p=>p.scale.setScalar(1));}
+function resetModel(){rx=.4;ry=.6;vx=vy=0;sel=null;model.scale.setScalar(1);pcTwoHandBase=null;pcTwoPinchWas=false;parts.forEach(p=>p.scale.setScalar(1));}
 function stopExperience(){
   tracking=false;
   if(stream){stream.getTracks().forEach(track=>track.stop());stream=null;streamFace='';}
@@ -327,7 +334,7 @@ async function start(vr){
     if(typeof Hands==='undefined')throw new Error('Biblioteca MediaPipe não carregou. Verifique a conexão com a internet.');
     await hands.initialize();
     lastT=-1;tracking=true;track();
-    hud(vr?'VR ativo • mostre as mãos':'PC ativo • mostre uma mão para mover o cursor');
+    hud(vr?'VR: pinça e arraste para girar • afaste/junte as mãos para blueprint':'PC: pinça e arraste para girar • duas mãos para zoom • pinça dupla para blueprint');
   }catch(e){
     const msg=camMsg(e);
     hud(msg);$('camstat').textContent=msg;
