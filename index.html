@@ -709,17 +709,43 @@ function drawPcHandSkeleton(landmarks){
   const ctx=handOverlayCtx,w=innerWidth,h=innerHeight;
   ctx.clearRect(0,0,w,h);
   if(VR||!tracking||!landmarks?.length)return;
-  const colors=['#35e7ff','#a5f3fc'];
+
+  // Cada dedo recebe uma cor própria; a palma mantém uma estrutura contínua.
+  const fingerColors=['#35e7ff','#60a5fa','#a78bfa','#2dd4bf','#fbbf24'];
+  const fingerChains=[[0,1,2,3,4],[0,5,6,7,8],[0,9,10,11,12],[0,13,14,15,16],[0,17,18,19,20]];
+  const palmLinks=[[5,9],[9,13],[13,17],[5,17]];
   landmarks.slice(0,2).forEach((lm,index)=>{
     const xy=lm.map(p=>({x:sx(p.x)*w,y:p.y*h}));
-    ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
-    ctx.shadowColor=colors[index];ctx.shadowBlur=10;
-    ctx.strokeStyle=colors[index];ctx.lineWidth=2.5;
-    for(const [a,b] of CONN){
+    const handColor=index===0?'#35e7ff':'#f0abfc';
+    ctx.save();
+    ctx.lineCap='round';ctx.lineJoin='round';
+
+    // Ligações da palma, com brilho discreto e espessura maior.
+    ctx.shadowColor=handColor;ctx.shadowBlur=12;
+    ctx.strokeStyle=handColor;ctx.globalAlpha=.8;ctx.lineWidth=3.5;
+    palmLinks.forEach(([a,b])=>{
       ctx.beginPath();ctx.moveTo(xy[a].x,xy[a].y);ctx.lineTo(xy[b].x,xy[b].y);ctx.stroke();
-    }
-    ctx.shadowBlur=7;ctx.fillStyle='#e0fbff';
-    for(const p of xy){ctx.beginPath();ctx.arc(p.x,p.y,3.1,0,Math.PI*2);ctx.fill();}
+    });
+
+    // Cinco cadeias independentes deixam as articulações mais fáceis de identificar.
+    fingerChains.forEach((chain,finger)=>{
+      ctx.strokeStyle=fingerColors[finger];ctx.globalAlpha=.96;
+      ctx.lineWidth=finger===0?3.4:3;
+      ctx.shadowColor=fingerColors[finger];ctx.shadowBlur=9;
+      ctx.beginPath();ctx.moveTo(xy[chain[0]].x,xy[chain[0]].y);
+      for(let j=1;j<chain.length;j++)ctx.lineTo(xy[chain[j]].x,xy[chain[j]].y);
+      ctx.stroke();
+    });
+
+    // Nós das articulações: pontas maiores e juntas intermediárias menores.
+    ctx.shadowBlur=8;
+    xy.forEach((p,k)=>{
+      const tip=[4,8,12,16,20].includes(k);
+      const wrist=k===0;
+      ctx.beginPath();ctx.arc(p.x,p.y,wrist?5.2:tip?4.6:3.1,0,Math.PI*2);
+      ctx.fillStyle=tip?'#ffffff':wrist?'#e0fbff':'#b8f4ff';ctx.fill();
+      ctx.lineWidth=1.4;ctx.strokeStyle=tip?fingerColors[[4,8,12,16,20].indexOf(k)]:handColor;ctx.stroke();
+    });
     ctx.restore();
   });
 }
@@ -735,7 +761,7 @@ hands.onResults(r=>{
   let pinching=null,status='mostre as mãos';
 
   hands3d.forEach((g,i)=>{
-    const lm=L[i];g.visible=!!lm;if(!lm)return;
+    const lm=L[i];g.visible=VR&&!!lm;if(!lm)return;
     const points=lm.map(p=>new THREE.Vector3((sx(p.x)*2-1)*hW,-(p.y*2-1)*hH,-handDepth-THREE.MathUtils.clamp(p.z,-.25,.25)*1.2));
     lm.forEach((p,k)=>g.userData.a.setXYZ(k,points[k].x,points[k].y,points[k].z));
     g.userData.a.needsUpdate=true;
