@@ -617,18 +617,21 @@ function getDeviceScreenAngle(){
 }
 function onDeviceOrientation(e){
   if(e.alpha==null||e.beta==null||e.gamma==null)return;
+  // Constrói a orientação do aparelho no referencial da tela.
+  // A rotação de paisagem entra uma única vez, antes da calibração.
   const orient=getDeviceScreenAngle()*Math.PI/180;
   gyroEuler.set(e.beta*Math.PI/180,e.alpha*Math.PI/180,-e.gamma*Math.PI/180,'YXZ');
-  gyroQ.setFromEuler(gyroEuler);gyroQ.multiply(gyroQ1);
+  gyroQ.setFromEuler(gyroEuler);
+  gyroQ.multiply(gyroQ1);
   gyroQ0.setFromAxisAngle(new THREE.Vector3(0,0,1),-orient);
   gyroQ.multiply(gyroQ0);
+
+  // Delta relativo: inversa da pose inicial × pose atual.
+  // Não conjugamos novamente pelo ângulo da tela, pois gyroQ já está
+  // convertido para paisagem. Isso evita girar os eixos duas vezes.
   if(!gyroReferenceQ)gyroReferenceQ=gyroQ.clone().invert();
-  // O delta absoluto elimina a orientação inicial. Reaplicamos a rotação
-  // da tela por conjugação para converter os eixos naturais do sensor
-  // para os eixos reais da tela em paisagem (sem misturar pitch e roll).
-  const relativeQ=gyroQ.clone().multiply(gyroReferenceQ);
-  const screenQ=gyroQ0.clone().invert().multiply(relativeQ).multiply(gyroQ0);
-  cam.quaternion.copy(screenQ);
+  const relativeQ=gyroReferenceQ.clone().multiply(gyroQ);
+  cam.quaternion.copy(relativeQ).normalize();
   if(gazeEnabled)processGaze();
 }
 // Clique/toque direto no botão 3D, além da seleção por permanência do olhar.
