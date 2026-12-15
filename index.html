@@ -71,6 +71,7 @@ body.mono #pc-ui,body.mono #pc-cursor{display:block}
     <div class="control-row"><b>⚙️ Ferramentas</b>
       <button id="auto-rotate" class="alt" style="width:100%;margin:6px 0">Ativar giro automático</button>
       <button id="wire-mode" class="alt" style="width:100%">Alternar visão técnica</button>
+      <button id="gyro-enable" class="alt" style="width:100%;margin-top:6px">Ativar giroscópio</button><small id="gyro-status">No VR Box, o olhar acompanha o movimento do celular.</small>
       <small>Giro automático e visão técnica podem ser ligados ou desligados.</small>
     </div>
     <div class="control-row"><b>🤏 Pinça com uma mão <span class="control-tag">ATIVO</span></b><small>Segure e arraste para girar o modelo.</small></div>
@@ -131,6 +132,40 @@ const bgm=new THREE.MeshBasicMaterial({map:new THREE.VideoTexture(video),depthTe
 const bg=new THREE.Mesh(new THREE.PlaneGeometry(1,1),bgm);
 bg.position.z=-10;bg.renderOrder=-1;bg.visible=false;bg.frustumCulled=false;scene.add(bg);
 const TINT=new THREE.Color(0x2a5fb8);
+
+const lab=new THREE.Group();scene.add(lab);
+function labMat(color,emissive=0){return new THREE.MeshStandardMaterial({color,metalness:.25,roughness:.62,emissive,emissiveIntensity:.7});}
+function labBox(w,h,d,color,x,y,z,material=null){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material||labMat(color));m.position.set(x,y,z);lab.add(m);return m;}
+function labLight(x,y,z,color,intensity,distance){const l=new THREE.PointLight(color,intensity,distance);l.position.set(x,y,z);lab.add(l);}
+labBox(20,.25,20,0x172638,0,-3.15,0);labBox(20,.22,20,0x0b1726,0,4.35,0);
+labBox(20,7.5,.25,0x14283d,0,.55,-9.9);labBox(20,7.5,.25,0x14283d,0,.55,9.9);
+labBox(.25,7.5,20,0x14283d,-9.9,.55,0);labBox(.25,7.5,20,0x14283d,9.9,.55,0);
+for(let x=-8;x<=8;x+=4){labBox(.055,6.8,.08,0x42627c,x,.55,-9.72);labBox(.055,6.8,.08,0x42627c,x,.55,9.72);}
+for(const side of [-1,1]){
+  labBox(8,.12,.16,0x22d3ee,side*5.2,3.65,-9.72,labMat(0x22d3ee,0x087e9a));
+  for(const z of [-5.5,-1.2,3.2]){
+    labBox(3.8,.18,1.35,0x334b60,side*7.35,-1.05,z);
+    for(const dx of [-1.65,1.65])for(const dz of [-.48,.48])labBox(.12,1.95,.12,0x647b8f,side*7.35+dx,-2.08,z+dz);
+    labBox(1.1,.62,1.05,0x1d344a,side*7.35,-1.48,z-.08);
+    labBox(.72,.48,.55,0x0b1726,side*7.4,-.68,z);
+    labBox(.18,.7,.18,0x22d3ee,side*6.55,-.63,z-.18,labMat(0x22d3ee,0x087e9a));
+  }
+  labBox(.9,3.4,.85,0x20384d,side*8.9,-1.35,-7.1);
+  for(const y of [-2.2,-1.25,-.3])labBox(.72,.025,.035,0x7dd3fc,side*8.9,y,-6.66,labMat(0x7dd3fc,0x075985));
+  for(const z of [-5.5,0,5.5]){
+    const screen=labBox(2.05,1.28,.12,0x071321,side*9.35,1.55,z);screen.rotation.y=side===1?-Math.PI/2:Math.PI/2;
+    const display=labBox(1.82,1.05,.035,0x0b3450,side*9.26,1.55,z,labMat(0x0b3450,0x087e9a));display.rotation.y=screen.rotation.y;
+    for(let k=0;k<4;k++){const line=labBox(.9-(k%2)*.22,.035,.018,0x38bdf8,side*9.23,1.88-k*.2,z-.28+k*.12,labMat(0x38bdf8,0x075985));line.rotation.y=screen.rotation.y;}
+  }
+}
+labBox(3.8,.22,2.4,0x263e52,0,-2.15,-1.2);
+for(const x of [-1.65,1.65])for(const z of [-2.15,-.25])labBox(.12,1,.12,0x7890a4,x,-2.7,z);
+labBox(1.2,.55,.85,0x0f263a,0,-1.75,-1.2);
+labBox(.75,.07,.55,0x22d3ee,0,-1.44,-1.2,labMat(0x22d3ee,0x087e9a));
+for(const x of [-6,0,6])for(const z of [-6,0,6]){labBox(2.4,.08,.45,0x9bdcf5,x,4.05,z,labMat(0x9bdcf5,0x38bdf8));labLight(x,3.8,z,0x74dfff,1.15,8);}
+labLight(0,2.8,0,0x4aa9ff,1.1,13);labLight(-7,1,0,0x22d3ee,.8,8);labLight(7,1,0,0x22d3ee,.8,8);
+const floorGrid=new THREE.GridHelper(19,38,0x315a76,0x20394f);floorGrid.position.y=-3.015;lab.add(floorGrid);
+
 
 /* modelo: peças sólidas + arestas (aparecem no blueprint) */
 const model=new THREE.Group();scene.add(model);
@@ -299,6 +334,27 @@ const hands3d=[0,1].map(()=>{
   pts.frustumCulled=lines.frustumCulled=false;pts.renderOrder=lines.renderOrder=10;
   g.add(lines,pts);g.visible=false;g.userData={a:pg.attributes.position,lines};scene.add(g);return g;
 });
+
+
+let gyroEnabled=false;
+const gyroEuler=new THREE.Euler(),gyroQ=new THREE.Quaternion(),gyroQ1=new THREE.Quaternion(-Math.sqrt(.5),0,0,Math.sqrt(.5)),gyroQ0=new THREE.Quaternion();
+function onDeviceOrientation(e){
+  if(e.alpha==null||e.beta==null||e.gamma==null)return;
+  const orient=(screen.orientation&&screen.orientation.angle||window.orientation||0)*Math.PI/180;
+  gyroEuler.set(e.beta*Math.PI/180,e.alpha*Math.PI/180,-e.gamma*Math.PI/180,'YXZ');
+  gyroQ.setFromEuler(gyroEuler);gyroQ.multiply(gyroQ1);
+  gyroQ0.setFromAxisAngle(new THREE.Vector3(0,0,1),-orient);gyroQ.multiply(gyroQ0);
+  cam.quaternion.copy(gyroQ);
+}
+async function enableGyro(){
+  if(!('DeviceOrientationEvent' in window))throw new Error('Este aparelho não oferece sensor de orientação pelo navegador.');
+  if(typeof DeviceOrientationEvent.requestPermission==='function'){
+    const permission=await DeviceOrientationEvent.requestPermission();
+    if(permission!=='granted')throw new Error('Permissão do giroscópio não concedida.');
+  }
+  window.addEventListener('deviceorientation',onDeviceOrientation,true);gyroEnabled=true;
+  $('gyro-status').textContent='Giroscópio ativo: mova a cabeça para olhar ao redor.';
+}
 
 /* ---------- gestos ---------- */
 let rx=.4,ry=.6,vx=0,vy=0,t=0,pinchPt=null,hist=[],cool=0,sel=null,grab=false;
@@ -498,6 +554,7 @@ $('object-select').addEventListener('change',e=>chooseObject(e.target.value));
 $('auto-rotate').addEventListener('click',()=>{
   autoRotate=!autoRotate;$('auto-rotate').textContent=autoRotate?'Desativar giro automático':'Ativar giro automático';
 });
+$('gyro-enable').addEventListener('click',async()=>{try{await enableGyro();}catch(e){$('gyro-status').textContent=e.message;}});
 $('wire-mode').addEventListener('click',()=>{
   wireMode=!wireMode;
   [heartModel,obrModel,roverModel,baseModel].forEach(g=>g.traverse(o=>{
@@ -511,7 +568,7 @@ $('fist-sensitivity').addEventListener('input',e=>{
   $('fist-value').textContent=fistSensitivity<1.10?'alta':fistSensitivity>1.22?'baixa':'média';
 });
 function stopExperience(){
-  tracking=false;
+  tracking=false;window.removeEventListener('deviceorientation',onDeviceOrientation,true);gyroEnabled=false;cam.quaternion.identity();
   if(stream){stream.getTracks().forEach(track=>track.stop());stream=null;streamFace='';}
   video.pause();video.srcObject=null;bg.visible=false;
   $('start').style.display='flex';
@@ -539,7 +596,8 @@ async function start(vr){
     hud('Abrindo câmera…');
     video.srcObject=await getStream();
     await video.play();
-    bg.visible=true;
+    bg.visible=!vr;
+    if(vr){try{await enableGyro();}catch(gyroError){$('gyro-status').textContent=gyroError.message+' Use toque se o sensor não estiver disponível.';}}
     ar=video.videoWidth/video.videoHeight||4/3;
     hud('Carregando rastreamento das mãos…');
     if(typeof Hands==='undefined')throw new Error('Biblioteca MediaPipe não carregou. Verifique a conexão com a internet.');
