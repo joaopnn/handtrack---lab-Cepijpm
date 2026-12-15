@@ -95,7 +95,19 @@ body.mono #pc-ui,body.mono #pc-cursor{display:block}
           <a href="https://commons.wikimedia.org/wiki/File:EV3_Gyro_Sensor.jpg" target="_blank" rel="noopener"><img loading="lazy" src="https://upload.wikimedia.org/wikipedia/commons/0/07/EV3_Gyro_Sensor.jpg" alt="Giroscópio EV3"><span>Giroscópio</span></a>
           <a href="https://commons.wikimedia.org/wiki/File:EV3_Touch_Sensor.jpg" target="_blank" rel="noopener"><img loading="lazy" src="https://upload.wikimedia.org/wikipedia/commons/3/38/EV3_Touch_Sensor.jpg" alt="Sensor de toque EV3"><span>Sensor de toque</span></a>
         </div>
-        <small class="ev3-credits">Fotos: Klaus-Dieter Keller (CC BY-SA 3.0) e Jim McTurbo (CC BY-SA 4.0), via Wikimedia Commons. Modelo 3D: ryujintech (CC BY), via Sketchfab.</small>
+        <div class="ev3-sensor-list" style="margin-top:9px;padding:9px;border:1px solid #315477;border-radius:8px;background:#0b1b2c">
+          <b style="display:block;color:#67e8f9;font-size:12px;margin-bottom:5px">SENSORES E ACESSÓRIOS REPRESENTADOS NO MODELO</b>
+          <small style="display:block;line-height:1.65">
+            • Ultrassônico — distância de objetos<br>
+            • Cor — cores e intensidade de luz<br>
+            • Toque — botão de contato<br>
+            • Giroscópio — orientação e rotação<br>
+            • Infravermelho — proximidade, beacon e comandos remotos<br>
+            • Controle remoto IR (Beacon) — transmissor portátil de quatro canais<br>
+            • Temperatura — sonda de −20 °C a 120 °C
+          </small>
+        </div>
+        <small class="ev3-credits">Referências técnicas: Guia oficial LEGO MINDSTORMS EV3. O sensor de temperatura e o beacon são acessórios, não itens do conjunto básico.</small>
       </div>
     </div>
     <div class="control-row"><b>🌸 Cenário / mapa</b>
@@ -567,9 +579,31 @@ function tube(group,a,b,r,color){
   solid(ev3Model,new THREE.BoxGeometry(.46,.1,.12),red,[0,-.32,.88]);
   solid(ev3Model,new THREE.BoxGeometry(.24,.14,.2),dark,[.48,.55,-.28]);
   solid(ev3Model,new THREE.BoxGeometry(.12,.035,.1),0x22d3ee,[.48,.64,-.28]);
+  // Sensores adicionais compatíveis com a família EV3: IR, beacon remoto e temperatura.
+  // Sensor infravermelho: carcaça preta, lente central e marcações frontais.
+  solid(ev3Model,new THREE.BoxGeometry(.34,.27,.22),0x20252b,[-.78,.12,.72]);
+  solid(ev3Model,new THREE.BoxGeometry(.25,.19,.035),0x303840,[-.78,.13,.845]);
+  solid(ev3Model,new THREE.CylinderGeometry(.065,.065,.045,20),0x111827,[-.78,.15,.872],[Math.PI/2,0,0]);
+  solid(ev3Model,new THREE.CylinderGeometry(.04,.04,.018,16),0x7c2d12,[-.78,.15,.9],[Math.PI/2,0,0]);
+  for(const x of [-.89,-.67])solid(ev3Model,new THREE.BoxGeometry(.035,.045,.012),0xf97316,[x,.055,.87]);
+  // Controle remoto infravermelho (IR Beacon): corpo claro, quatro teclas e botão Beacon vermelho.
+  solid(ev3Model,new THREE.BoxGeometry(.42,.13,.3),0xd1d5db,[1.02,.42,.72]);
+  solid(ev3Model,new THREE.BoxGeometry(.36,.055,.24),0xf3f4f6,[1.02,.51,.72]);
+  for(const [x,z] of [[-.1,.06],[.1,.06],[-.1,-.06],[.1,-.06]]){
+    solid(ev3Model,new THREE.CylinderGeometry(.035,.035,.025,16),0x6b7280,[1.02+x,.55,.72+z]);
+  }
+  solid(ev3Model,new THREE.CylinderGeometry(.045,.045,.03,18),0xdc2626,[1.02,.56,.72]);
+  solid(ev3Model,new THREE.SphereGeometry(.018,10,8),0x22c55e,[1.19,.56,.82]);
+  // Sensor de temperatura: corpo branco/cinza e sonda metálica comprida.
+  solid(ev3Model,new THREE.BoxGeometry(.3,.19,.22),0xe5e7eb,[.78,-.04,.98]);
+  solid(ev3Model,new THREE.BoxGeometry(.28,.1,.2),0x4b5563,[.78,-.15,.98]);
+  tube(ev3Model,[.78,-.04,1.08],[.78,-.04,1.58],.018,0xcbd5e1);
+  tube(ev3Model,[.78,-.04,.87],[.78,-.04,.65],.014,0x20252b);
   // Cabos de ligação dos motores e sensores ao bloco.
   for(const x of [-.38,.38])tube(ev3Model,[x,.3,-.1],[x*1.9,0,-.05],.018,0x252a31);
   tube(ev3Model,[0,.3,-.2],[0,.52,-.28],.018,0x252a31);
+  tube(ev3Model,[-.78,.27,.72],[-.5,.32,.1],.014,0x252a31);
+  tube(ev3Model,[.78,.05,.87],[.42,.28,-.08],.014,0x252a31);
 }
 // Rover explorador com seis rodas e antena.
 {
@@ -599,7 +633,7 @@ const objectInfo={
   heart:'Modelo anatômico didático simplificado; não representa todos os detalhes do órgão real.',
   obr:'Robô conceitual de competição: chassi, rodas, sensores, torre e pá frontal. Não é uma réplica oficial de um campeão.',
   rover:'Veículo explorador com seis rodas, cabine, painel e antena.',
-  ev3:'LEGO MINDSTORMS EV3 didático: bloco programável, dois motores grandes, motor médio e sensores ultrassônico, cor, toque e giroscópio.'
+  ev3:'LEGO MINDSTORMS EV3: bloco programável, motores grande e médio, sensores ultrassônico, de cor, toque, giroscópio e infravermelho, beacon remoto e temperatura.'
 };
 let activeObject='core',autoRotate=false,wireMode=false;
 function chooseObject(id){
