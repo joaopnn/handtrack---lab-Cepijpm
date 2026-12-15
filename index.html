@@ -605,17 +605,23 @@ function processGaze(){
     gazeTarget=null;gazeSince=0;$('gaze-status').textContent='Selecionado.';
   }
 }
+function getDeviceScreenAngle(){
+  let angle=Number((screen.orientation&&screen.orientation.angle)??window.orientation??0);
+  // Alguns navegadores mantêm angle=0 mesmo com o telefone deitado no VR Box.
+  if(Math.abs(angle)!==90&&innerWidth>innerHeight)angle=90;
+  return angle;
+}
 function onDeviceOrientation(e){
   if(e.alpha==null||e.beta==null||e.gamma==null)return;
   if(gazeEnabled){
     if(gazeBaseBeta===null){gazeBaseBeta=e.beta;gazeBaseGamma=e.gamma;}
-    const orient=(screen.orientation&&screen.orientation.angle||window.orientation||0);
+    const orient=getDeviceScreenAngle();
     let dx=e.gamma-gazeBaseGamma,dy=e.beta-gazeBaseBeta;
     if(orient===90){const q=dx;dx=dy;dy=-q;}else if(orient===270||orient===-90){const q=dx;dx=-dy;dy=q;}
     // O cursor permanece centralizado; a orientação da câmera move o cenário sob ele.
     gazeX=innerWidth/2;gazeY=innerHeight/2;
   }
-  const orient=(screen.orientation&&screen.orientation.angle||window.orientation||0)*Math.PI/180;
+  const orient=getDeviceScreenAngle()*Math.PI/180;
   gyroEuler.set(e.beta*Math.PI/180,e.alpha*Math.PI/180,-e.gamma*Math.PI/180,'YXZ');
   gyroQ.setFromEuler(gyroEuler);gyroQ.multiply(gyroQ1);
   gyroQ0.setFromAxisAngle(new THREE.Vector3(0,0,1),-orient);gyroQ.multiply(gyroQ0);
