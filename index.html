@@ -675,14 +675,54 @@ async function loadEv3LDrawModel(){
     const loader=new LDrawLoader();
     const library='https://cdn.jsdelivr.net/gh/gkjohnson/ldraw-parts-library@master/complete/ldraw/';
     loader.setPartsLibraryPath(library);
+    // O LDrawLoader padrão tenta uma única origem por peça. Se a CDN falhar
+    // em qualquer subpeça, ele descarta silenciosamente aquela parte do robô.
+    // Aqui cada peça é procurada nas duas cópias públicas da mesma biblioteca.
+    const parseCache=loader.partsCache.parseCache;
+    parseCache.fetchData=async function(fileName){
+      const lower=fileName.toLowerCase();
+      const relative=fileName.includes('/')?fileName.slice(0,fileName.lastIndexOf('/')+1)+fileName:'';
+      const paths=[fileName,'parts/'+fileName,'p/'+fileName,'models/'+fileName,relative+fileName];
+      const unique=[...new Set([...paths,...paths.map(p=>p.toLowerCase())])];
+      const roots=[
+        'https://cdn.jsdelivr.net/gh/gkjohnson/ldraw-parts-library@master/complete/ldraw/',
+        'https://raw.githubusercontent.com/gkjohnson/ldraw-parts-library/master/complete/ldraw/'
+      ];
+      let lastError=null;
+      for(const root of roots){
+        for(const path of unique){
+          try{
+            const response=await fetch(root+path);
+            if(response.ok)return await response.text();
+            lastError=new Error(response.status+' ao buscar '+path);
+          }catch(error){lastError=error;}
+        }
+      }
+      throw new Error('Peça LDraw não encontrada ('+fileName+'): '+(lastError?.message||'falha de rede'));
+    };
     stage='carregamento das cores LDraw';
-    await loader.preloadMaterials('https://cdn.jsdelivr.net/gh/gkjohnson/ldraw-parts-library@master/complete/ldraw/LDConfig.ldr');
+    stage='carregamento das cores LDraw';
+    let colorsLoaded=false;
+    for(const url of [
+      'https://cdn.jsdelivr.net/gh/gkjohnson/ldraw-parts-library@master/complete/ldraw/LDConfig.ldr',
+      'https://raw.githubusercontent.com/gkjohnson/ldraw-parts-library/master/complete/ldraw/LDConfig.ldr'
+    ]){
+      try{await loader.preloadMaterials(url);colorsLoaded=true;break;}catch(error){}
+    }
+    if(!colorsLoaded)throw new Error('Não foi possível carregar a tabela oficial de cores LDraw.');
     stage='download do modelo EV3 TRACK3R espelhado no GitHub';
-    // Cópia do MPD original do OMR (Philippe Hurbain), publicada em repositório
-    // que permite acesso cross-origin; elimina o endpoint OMR e proxies CORS instáveis.
-    const modelUrl='https://cdn.jsdelivr.net/gh/chipi/robotics-lab@main/robots/ev3-track3r/31313-1_Track3r.mpd';
+    // MPD original do OMR, com alternativa de origem para evitar respostas incompletas da CDN.
+    const modelSources=[
+      'https://raw.githubusercontent.com/chipi/robotics-lab/main/robots/ev3-track3r/31313-1_Track3r.mpd',
+      'https://cdn.jsdelivr.net/gh/chipi/robotics-lab@main/robots/ev3-track3r/31313-1_Track3r.mpd'
+    ];
+    let modelText=null;
+    for(const url of modelSources){
+      try{const response=await fetch(url);if(response.ok){modelText=await response.text();if(modelText.includes('0 FILE 31313 - main.ldr'))break;modelText=null;}}catch(error){}
+    }
+    if(!modelText)throw new Error('Não foi possível obter o MPD completo do TRACK3R.');
     await new Promise((resolve,reject)=>{
-      loader.load(modelUrl,group=>{
+      loader.parse(modelText,group=>{
         try{
           stage='preparação da geometria do TRACK3R';
           group.rotation.x=Math.PI;
