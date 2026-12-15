@@ -156,6 +156,7 @@ bg.position.z=-10;bg.renderOrder=-1;bg.visible=false;bg.frustumCulled=false;scen
 const TINT=new THREE.Color(0x2a5fb8);
 
 const lab=new THREE.Group();scene.add(lab);
+lab.add(gazeMenu3D); // Cenário inicial: o menu já nasce preso ao laboratório.
 function labMat(color,emissive=0){return new THREE.MeshStandardMaterial({color,metalness:.25,roughness:.62,emissive,emissiveIntensity:.7});}
 function labBox(w,h,d,color,x,y,z,material=null){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material||labMat(color));m.position.set(x,y,z);lab.add(m);return m;}
 function labLight(x,y,z,color,intensity,distance){const l=new THREE.PointLight(color,intensity,distance);l.position.set(x,y,z);lab.add(l);}
