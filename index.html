@@ -177,6 +177,17 @@ function tube(group,a,b,r,color){
   tube(heartModel,[.25,.62,0],[.35,1.28,0],.14,0xdc2626);
   tube(heartModel,[.35,1.18,0],[.62,1.42,0],.09,0xdc2626);
   tube(heartModel,[-.34,1.2,0],[-.58,1.42,0],.09,0x2563eb);
+  // Volumes musculares e vasos secundários para dar profundidade ao modelo.
+  const ventL=solid(heartModel,new THREE.SphereGeometry(.43,24,18),0x991b36,[-.29,-.12,.12]);
+  ventL.scale.set(.72,1.05,.72);
+  const ventR=solid(heartModel,new THREE.SphereGeometry(.4,24,18),0xc02645,[.3,-.12,.13]);
+  ventR.scale.set(.75,1,.72);
+  tube(heartModel,[-.08,.55,.05],[-.02,1.02,.05],.095,0xb91c3b);
+  tube(heartModel,[.08,.55,.05],[.18,.98,.05],.085,0x2563eb);
+  // Ramos coronários estilizados na superfície frontal.
+  tube(heartModel,[-.42,.18,.38],[-.12,-.12,.42],.025,0xfda4af);
+  tube(heartModel,[-.12,-.12,.42],[.12,-.38,.38],.022,0xfda4af);
+  tube(heartModel,[.12,-.1,.42],[.38,.12,.38],.022,0xfda4af);
 }
 // Robô conceitual de competição OBR, sem copiar um robô vencedor específico.
 {
@@ -193,6 +204,20 @@ function tube(group,a,b,r,color){
   solid(obrModel,new THREE.BoxGeometry(.48,.2,.22),dark,[0,.72,-.12]);
   for(const x of [-.15,.15])solid(obrModel,new THREE.SphereGeometry(.075,12,10),0x22d3ee,[x,.73,.01]);
   solid(obrModel,new THREE.BoxGeometry(.75,.09,.18),accent,[0,-.28,.63]);
+  // Componentes visíveis de um robô de resgate: bateria, placa, motores e sensores.
+  solid(obrModel,new THREE.BoxGeometry(.48,.12,.38),0x16a34a,[0,.18,-.28]);
+  solid(obrModel,new THREE.BoxGeometry(.34,.07,.28),0x0f172a,[0,.29,-.28]);
+  for(const x of [-.58,.58]){
+    solid(obrModel,new THREE.CylinderGeometry(.12,.12,.2,16),0x64748b,[x,-.1,-.42],[0,0,Math.PI/2]);
+    solid(obrModel,new THREE.BoxGeometry(.13,.12,.22),0x334155,[x,-.08,.35]);
+  }
+  // Sensores frontais e laterais com anéis de identificação.
+  for(const x of [-.34,0,.34]){
+    solid(obrModel,new THREE.CylinderGeometry(.07,.07,.08,16),0x0f172a,[x,.02,.46],[Math.PI/2,0,0]);
+    solid(obrModel,new THREE.SphereGeometry(.045,12,10),0x67e8f9,[x,.02,.51]);
+  }
+  solid(obrModel,new THREE.BoxGeometry(.3,.08,.12),0xf8fafc,[0,.44,-.12]);
+  for(const x of [-.42,.42])solid(obrModel,new THREE.BoxGeometry(.08,.22,.08),0xf97316,[x,-.12,-.42]);
 }
 // Rover explorador com seis rodas e antena.
 {
@@ -205,6 +230,17 @@ function tube(group,a,b,r,color){
   }
   tube(roverModel,[0,.35,-.2],[0,.95,-.2],.025,0x22d3ee);
   solid(roverModel,new THREE.SphereGeometry(.1,12,10),0xf97316,[0,1,-.2]);
+  // Braço científico articulado e câmera panorâmica.
+  tube(roverModel,[.35,.32,0],[.62,.72,.05],.055,0x64748b);
+  tube(roverModel,[.62,.72,.05],[.88,.86,.05],.045,0x94a3b8);
+  solid(roverModel,new THREE.BoxGeometry(.2,.16,.18),0x0f172a,[.9,.9,.05]);
+  solid(roverModel,new THREE.SphereGeometry(.07,14,12),0x22d3ee,[.92,.92,.15]);
+  // Painéis solares laterais e faróis.
+  for(const side of [-1,1]){
+    const panel=solid(roverModel,new THREE.BoxGeometry(.48,.035,.38),0x1d4ed8,[side*.92,.12,-.02]);
+    panel.rotation.z=side*.12;
+    solid(roverModel,new THREE.SphereGeometry(.07,12,10),0xfef3c7,[side*.58,.08,.48]);
+  }
 }
 const objectInfo={
   core:'Modelo modular original: núcleo, anel e módulos.',
@@ -220,11 +256,26 @@ function chooseObject(id){
   $('object-info').textContent=objectInfo[id]||'';
   hud('objeto: '+({core:'modelo original',heart:'coração humano',obr:'robô OBR',rover:'rover'}[id]));
 }
-/* extras do blueprint: grade e caixa de medidas */
+/* Blueprint universal: contornos técnicos para cada peça de cada modelo. */
+const blueprintLines=new THREE.Group();model.add(blueprintLines);
+const blueprintMaterials=[];
+[baseModel,heartModel,obrModel,roverModel].forEach(group=>{
+  group.traverse(obj=>{
+    if(!obj.isMesh||!obj.geometry)return;
+    const line=new THREE.LineSegments(new THREE.EdgesGeometry(obj.geometry,18),
+      new THREE.LineBasicMaterial({color:0x9fe8ff,transparent:true,opacity:0,depthTest:true}));
+    line.position.copy(obj.position);line.quaternion.copy(obj.quaternion);line.scale.copy(obj.scale);
+    // A linha acompanha a peça sem alterar sua geometria original.
+    obj.add(line);line.position.set(0,0,0);line.quaternion.identity();line.scale.set(1,1,1);
+    line.userData.blueprint=true;blueprintMaterials.push(line.material);
+  });
+});
+/* extras do blueprint: grade, eixos e caixa de medidas */
 const grid=new THREE.GridHelper(8,16,0x9fd4ff,0x4f8fd8);grid.position.y=-2.1;
 grid.material.transparent=true;grid.material.opacity=0;scene.add(grid);
 const cage=new THREE.Box3Helper(new THREE.Box3(new THREE.Vector3(-1.7,-2.1,-1.7),new THREE.Vector3(1.7,2.1,1.7)),0x9fd4ff);
 cage.material.transparent=true;cage.material.opacity=0;scene.add(cage);
+const axes=new THREE.AxesHelper(2.25);axes.material.transparent=true;axes.material.opacity=0;scene.add(axes);
 
 /* esqueleto das mãos (visível nos dois olhos) */
 const CONN=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[0,17],[17,18],[18,19],[19,20]];
@@ -368,7 +419,8 @@ function frame(){
     p.material.opacity=on?1:1-.92*t;p.material.depthWrite=on||t<.5;u.e.material.opacity=t;
     p.material.emissive.set(on?0x8a6a00:0);p.scale.setScalar(p.scale.x+((on?1.5:1)-p.scale.x)*.15);
   });
-  grid.material.opacity=t*.7;cage.material.opacity=t*.8;
+  grid.material.opacity=t*.7;cage.material.opacity=t*.8;axes.material.opacity=t*.9;
+  blueprintMaterials.forEach(mat=>{mat.opacity=t*.95;});
   const w=innerWidth,h=innerHeight;
   const hb=Math.tan(25*Math.PI/180)*(CZ+10)*2,ab=VR?(w/2)/h:w/h;
   bg.scale.set(hb*ab*1.03*(mirror?-1:1),hb*1.03,1);
@@ -441,6 +493,7 @@ $('wire-mode').addEventListener('click',()=>{
     if(o.isMesh&&o.material)o.material.wireframe=wireMode;
   }));
   $('wire-mode').textContent=wireMode?'Desativar visão técnica':'Alternar visão técnica';
+  blueprintMaterials.forEach(mat=>{mat.color.set(wireMode?0xffffff:0x9fe8ff);});
 });
 $('fist-sensitivity').addEventListener('input',e=>{
   fistSensitivity=Number(e.target.value);
