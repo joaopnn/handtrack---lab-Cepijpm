@@ -557,27 +557,17 @@ const cage=new THREE.Box3Helper(new THREE.Box3(new THREE.Vector3(-1.7,-2.1,-1.7)
 cage.material.transparent=true;cage.material.opacity=0;scene.add(cage);
 const axes=new THREE.AxesHelper(2.25);axes.material.transparent=true;axes.material.opacity=0;scene.add(axes);
 
-/* Mãos livres: sobreposição 3D ligada à câmera, independente da hitbox do objeto. */
+/* Mãos digitais em esqueleto: 21 pontos e linhas finas, como no vídeo de referência. */
 const CONN=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[0,17],[17,18],[18,19],[19,20]];
 const hands3d=[0,1].map(()=>{
   const g=new THREE.Group(),pg=new THREE.BufferGeometry();
   pg.setAttribute('position',new THREE.BufferAttribute(new Float32Array(63),3));
   const lg=new THREE.BufferGeometry();lg.setAttribute('position',pg.attributes.position);lg.setIndex(CONN.flat());
-  const pts=new THREE.Points(pg,new THREE.PointsMaterial({color:0xfacc15,size:.18,sizeAttenuation:false,transparent:true,opacity:1,depthTest:false,depthWrite:false}));
-  const lines=new THREE.LineSegments(lg,new THREE.LineBasicMaterial({color:0x22d3ee,depthTest:false}));
-  // Mão translúcida com palma anatômica, dedos afunilados e contorno luminoso discreto.
-  const skin=new THREE.MeshPhysicalMaterial({color:0x83eaff,transparent:true,opacity:.72,roughness:.24,metalness:0,clearcoat:.65,clearcoatRoughness:.2,depthTest:false,depthWrite:false,side:THREE.DoubleSide});
-  const palmGeo=new THREE.BufferGeometry();
-  palmGeo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(7*3),3));
-  palmGeo.setIndex([0,1,2,0,2,3,0,3,4,0,4,5,0,5,6]);
-  const palm=new THREE.Mesh(palmGeo,skin.clone());palm.renderOrder=8;g.add(palm);
-  // Pequenos volumes arredondados suavizam as articulações sem parecer pontos rígidos.
-  const joints=Array.from({length:21},(_,i)=>{const m=new THREE.Mesh(new THREE.SphereGeometry(i===0?.075:.048,16,12),skin.clone());m.renderOrder=8;g.add(m);return m;});
-  const bones=CONN.map(([a,b])=>{const finger=(a>=1&&a<=4)||(a>=5&&a<=8)||(a>=9&&a<=12)||(a>=13&&a<=16)||(a>=17&&a<=20);const m=new THREE.Mesh(new THREE.CylinderGeometry(finger?.032:.043,finger?.045:.055,1,16,1),skin.clone());m.renderOrder=8;g.add(m);return m;});
+  const pts=new THREE.Points(pg,new THREE.PointsMaterial({color:0xffd08a,size:8,sizeAttenuation:false,transparent:true,opacity:1,depthTest:false,depthWrite:false}));
+  const lines=new THREE.LineSegments(lg,new THREE.LineBasicMaterial({color:0xffc477,transparent:true,opacity:.95,depthTest:false,depthWrite:false}));
   pts.frustumCulled=lines.frustumCulled=false;lines.renderOrder=10;pts.renderOrder=15;
-  g.add(lines,pts);g.visible=false;g.userData={a:pg.attributes.position,lines,palm,palmPosition:palmGeo.attributes.position,joints,bones};cam.add(g);return g;
+  g.add(lines,pts);g.visible=false;g.userData={a:pg.attributes.position,lines,pts};cam.add(g);return g;
 });
-
 
 let gyroEnabled=false,gazeEnabled=false,gazeTarget=null,gazeSince=0,gazeLastClick=0,gazeX=innerWidth/2,gazeY=innerHeight/2;
 const gyroEuler=new THREE.Euler(),gyroQ=new THREE.Quaternion(),gyroQ1=new THREE.Quaternion(-Math.sqrt(.5),0,0,Math.sqrt(.5)),gyroQ0=new THREE.Quaternion();
@@ -721,20 +711,10 @@ hands.onResults(r=>{
     lm.forEach((p,k)=>g.userData.a.setXYZ(k,points[k].x,points[k].y,points[k].z));
     g.userData.a.needsUpdate=true;
     const u=g.userData;
-    // A superfície da palma é deformada pelos pontos reais da mão a cada quadro.
-    [0,1,2,5,9,13,17].forEach((landmark,k)=>u.palmPosition.setXYZ(k,points[landmark].x,points[landmark].y,points[landmark].z));
-    u.palmPosition.needsUpdate=true;u.palm.geometry.computeVertexNormals();
-    u.joints.forEach((joint,k)=>{joint.position.copy(points[k]);if(k===0)joint.scale.setScalar(1.05);});
-    CONN.forEach(([a,b],k)=>{
-      const bone=u.bones[k],delta=points[b].clone().sub(points[a]),length=delta.length();
-      bone.position.copy(points[a]).add(points[b]).multiplyScalar(.5);
-      bone.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());
-      bone.scale.set(1,length,1);
-    });
     const on=d(lm[4],lm[8])/d(lm[0],lm[9])<(pinchPt?0.58:0.43);
-    const tint=on?0xfacc15:0x67e8f9;
-    u.lines.material.color.set(on?0xfacc15:0x22d3ee);
-    u.palm.material.color.set(tint);u.joints.forEach(m=>{m.material.color.set(tint);m.material.depthTest=false;});u.bones.forEach(m=>{m.material.color.set(tint);m.material.depthTest=false;});
+    const tint=on?0xfacc15:0xffd08a;
+    u.lines.material.color.set(on?0xfacc15:0xffc477);
+    u.pts.material.color.set(tint);
     if(on&&!pinching)pinching={x:sx((lm[4].x+lm[8].x)/2),y:(lm[4].y+lm[8].y)/2};
   });
 
