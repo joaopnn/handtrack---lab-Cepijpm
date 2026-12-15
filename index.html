@@ -601,17 +601,28 @@ function processGaze(){
   }
 }
 function getDeviceScreenAngle(){
-  // Prioriza o tipo/ângulo real da orientação informado pelo sistema.
+  // A dimensão atual da viewport é a referência para saber se a página
+  // está realmente em paisagem. Alguns navegadores mantêm type/angle
+  // do sensor em portrait mesmo depois de girar a tela.
+  const isLandscape=innerWidth>innerHeight;
   const type=screen.orientation?.type||'';
   const modern=screen.orientation?.angle;
   const legacy=Number(window.orientation);
-  if(type.includes('landscape-primary'))return 90;
-  if(type.includes('landscape-secondary'))return 270;
-  if(type.includes('portrait-secondary'))return 180;
-  if(Number.isFinite(modern)&&modern!==0)return modern;
-  if(Number.isFinite(legacy)&&legacy!==0)return legacy;
-  // Fallback apenas quando o sistema não informa o tipo/ângulo.
-  return innerWidth>innerHeight?90:0;
+
+  if(isLandscape){
+    if(type==='landscape-secondary')return 270;
+    if(type==='landscape-primary')return 90;
+    // Ignora valores portrait ou 0° contraditórios com a viewport horizontal.
+    if(Number.isFinite(modern)&&modern!==0&&modern!==180)return modern;
+    if(Number.isFinite(legacy)&&legacy!==0&&legacy!==180)return legacy;
+    return 90;
+  }
+
+  if(type==='portrait-secondary')return 180;
+  if(type==='portrait-primary')return 0;
+  if(Number.isFinite(modern)&&(modern===0||modern===180))return modern;
+  if(Number.isFinite(legacy)&&(legacy===0||legacy===180))return legacy;
+  return 0;
 }
 function onDeviceOrientation(e){
   if(e.alpha==null||e.beta==null||e.gamma==null)return;
