@@ -385,16 +385,13 @@ hands.onResults(r=>{
       }
     }
     pinchPt=null;grab=false;hist=[];
-  }else if(pinching){                 // VR: pinça gira o modelo
-    if(!pinchPt){sel=(bp&&t>.8)?pick(pinching):null;grab=!!sel;if(grab)vx=vy=0;}
-    else{
+  }else if(pinching){                 // VR: pinça gira somente o modelo inteiro
+    sel=null;grab=false;
+    if(pinchPt){
       const dx=pinching.x-pinchPt.x,dy=pinching.y-pinchPt.y;
-      if(Math.abs(dx)<.2&&Math.abs(dy)<.2){
-        if(grab){sel.rotation.y+=dx*5;sel.rotation.x+=dy*5;}
-        else{vy=dx*5;vx=dy*5;ry+=vy;rx+=vx;}
-      }
+      ry+=dx*5;rx+=dy*5;vx=vy=0;
     }
-    pinchPt=pinching;hist=[];status=grab?'segurando a peça':'girando';
+    pinchPt=pinching;hist=[];status='girando modelo';
   }else{
     pinchPt=null;grab=false;
     if(L.length===2){
