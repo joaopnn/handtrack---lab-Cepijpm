@@ -677,10 +677,10 @@ async function loadEv3LDrawModel(){
     loader.setPartsLibraryPath(library);
     stage='carregamento das cores LDraw';
     await loader.preloadMaterials('https://raw.githubusercontent.com/gkjohnson/ldraw-parts-library/master/colors/ldcfgalt.ldr');
-    stage='download do arquivo oficial EV3 TRACK3R via proxy CORS';
-    const officialModelUrl='https://library.ldraw.org/media/omr_models/1531/31313-1_Track3r.mpd';
-    // O servidor OMR não libera CORS para o navegador; buscar o MPD por um proxy CORS.
-    const modelUrl='https://corsproxy.io/?url='+encodeURIComponent(officialModelUrl);
+    stage='download do modelo EV3 TRACK3R espelhado no GitHub';
+    // Cópia do MPD original do OMR (Philippe Hurbain), publicada em repositório
+    // que permite acesso cross-origin; elimina o endpoint OMR e proxies CORS instáveis.
+    const modelUrl='https://raw.githubusercontent.com/chipi/robotics-lab/main/robots/ev3-track3r/31313-1_Track3r.mpd';
     await new Promise((resolve,reject)=>{
       loader.load(modelUrl,group=>{
         try{
@@ -710,7 +710,7 @@ async function loadEv3LDrawModel(){
         }catch(error){reject(error);}
       },xhr=>{
         if(xhr&&xhr.total)status.textContent='Baixando modelo EV3 TRACK3R: '+Math.round(xhr.loaded/xhr.total*100)+'%';
-      },error=>reject(error||new Error('O proxy não conseguiu obter o MPD oficial.')));
+      },error=>reject(error||new Error('O GitHub não conseguiu entregar o arquivo MPD.')));
     });
     status.textContent='EV3 TRACK3R oficial carregado na cena. Autor do modelo: Philippe Hurbain. O Sketchfab continua disponível.';
     hud('EV3 TRACK3R carregado');
