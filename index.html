@@ -56,7 +56,7 @@ body.mono #pc-ui,body.mono #pc-cursor{display:block}
     <button onclick="resetModel()">Centralizar</button>
     <button onclick="stopExperience()">Voltar</button>
   </div>
-  <div id="pc-hint">Arminhas com as duas mãos: abrir/fechar blueprint. Afaste ou aproxime as mãos: controlar zoom. Pinça com uma mão: girar.</div>
+  <div id="pc-hint">Duas arminhas: abrir/fechar blueprint. Dois punhos: centralizar o modelo. Pinça com uma mão: girar.</div>
 </div>
 <div id="controls-menu">
   <button onclick="toggleControls()">Controles</button>
@@ -64,8 +64,8 @@ body.mono #pc-ui,body.mono #pc-cursor{display:block}
     <h3>Controles por gestos</h3>
     <div class="control-row"><b>🤏 Pinça com uma mão <span class="control-tag">ATIVO</span></b><small>Segure e arraste para girar o modelo.</small></div>
     <div class="control-row"><b>👉 Arminhas com as duas mãos <span class="control-tag">ATIVO</span></b><small>Abre e fecha o blueprint, tanto no VR quanto no PC. É o único gesto que alterna o blueprint.</small></div>
-    <div class="control-row"><b>↔️ Afastar e aproximar as mãos <span class="control-tag">ATIVO</span></b><small>Controla o zoom do modelo sem abrir ou fechar o blueprint.</small></div>
-    <div class="control-row"><b>✋ Pinça com uma mão <span class="control-tag">ATIVO</span></b><small>Arraste para girar o modelo.</small></div>
+    <div class="control-row"><b>✊ Dois punhos fechados <span class="control-tag">ATIVO</span></b><small>Centraliza o modelo e restaura o tamanho original.</small></div>
+    <div class="control-row"><b>🤏 Pinça com uma mão <span class="control-tag">ATIVO</span></b><small>Arraste para girar o modelo.</small></div>
     <div class="control-row"><b>🖱️ Botões na tela <span class="control-tag">ATIVO</span></b><small>Blueprint, centralizar e voltar também podem ser usados pelos botões.</small></div>
   </div>
 </div>
@@ -154,7 +154,7 @@ const hands3d=[0,1].map(()=>{
 let rx=.4,ry=.6,vx=0,vy=0,t=0,pinchPt=null,hist=[],cool=0,sel=null,grab=false;
 let pcPinchWas=false,pcLastClick=0,pcCursorX=innerWidth/2,pcCursorY=innerHeight/2;
 let pcSmoothX=pcCursorX,pcSmoothY=pcCursorY;
-let pcDragPt=null,pcTwoHandBase=null,pcZoomBase=1,pcBpCooldown=0,gunWasActive=false;
+let pcDragPt=null,pcBpCooldown=0,gunWasActive=false,fistWasActive=false;
 function pick(pt){                    // peça mais perto do ponto da pinça
   const asp=VR?(innerWidth/2)/innerHeight:innerWidth/innerHeight;
   cam.aspect=asp;cam.updateProjectionMatrix();cam.position.set(0,0,CZ);cam.updateMatrixWorld();
@@ -175,6 +175,11 @@ function isFingerGun(lm){
   const thumb=dist(lm[4],wrist)>dist(lm[3],wrist)*1.08;
   return extended(8,6)&&thumb&&folded(12,10)&&folded(16,14)&&folded(20,18);
 }
+function isClosedFist(lm){
+  const wrist=lm[0],dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+  const folded=(tip,pip)=>dist(lm[tip],wrist)<dist(lm[pip],wrist)*1.12;
+  return folded(8,6)&&folded(12,10)&&folded(16,14)&&folded(20,18);
+}
 
 const hands=new Hands({locateFile:f=>'https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/'+f});
 hands.setOptions({maxNumHands:2,modelComplexity:0,minDetectionConfidence:.6,minTrackingConfidence:.5});
@@ -194,6 +199,13 @@ hands.onResults(r=>{
   });
 
   const bothGuns=L.length>=2&&isFingerGun(L[0])&&isFingerGun(L[1]);
+  const bothFists=L.length>=2&&isClosedFist(L[0])&&isClosedFist(L[1]);
+  if(bothFists){
+    if(!fistWasActive){resetModel();status='modelo centralizado';}
+    fistWasActive=true;gunWasActive=false;pinchPt=null;pcDragPt=null;hist=[];
+  }else{
+    fistWasActive=false;
+  }
   if(bothGuns){
     if(!gunWasActive&&now>pcBpCooldown){
       bp=!bp;pcBpCooldown=now+1100;hist=[];sel=null;grab=false;
@@ -205,21 +217,15 @@ hands.onResults(r=>{
     gunWasActive=false;
   }
 
-  if(bothGuns){
-    // O gesto de arminhas é a única entrada gestual que alterna o blueprint.
+  if(bothGuns||bothFists){
+    // Arminhas alternam o blueprint; punhos centralizam. Nenhum outro gesto altera o blueprint.
   }else if(!VR){
     const lm=L[0];
     $('pc-cursor').style.opacity='0';
     if(L.length>=2){
-      // Duas mãos controlam o zoom pela distância entre os nós centrais.
-      const span=d(L[0][9],L[1][9]);
-      if(pcTwoHandBase===null){pcTwoHandBase=span;pcZoomBase=model.scale.x;}
-      const zoom=THREE.MathUtils.clamp(pcZoomBase*(span/Math.max(pcTwoHandBase,.001)),.65,1.7);
-      model.scale.setScalar(model.scale.x+(zoom-model.scale.x)*.22);
       pcDragPt=null;pcPinchWas=false;
-      status='duas mãos: distância controla o zoom';
+      status='faça duas arminhas para alternar o blueprint';
     }else{
-      pcTwoHandBase=null;
       if(lm&&pinching){
         // Pinça com uma mão e arraste para girar o modelo.
         const pt={x:sx((lm[4].x+lm[8].x)/2),y:(lm[4].y+lm[8].y)/2};
@@ -249,16 +255,8 @@ hands.onResults(r=>{
   }else{
     pinchPt=null;grab=false;
     if(L.length===2){
-      // A distância entre as mãos controla somente o zoom; nunca altera o blueprint.
-      const span=d(L[0][9],L[1][9]);
-      if(pcTwoHandBase===null){pcTwoHandBase=span;pcZoomBase=model.scale.x;}
-      const zoom=THREE.MathUtils.clamp(pcZoomBase*(span/Math.max(pcTwoHandBase,.001)),.65,1.7);
-      model.scale.setScalar(model.scale.x+(zoom-model.scale.x)*.18);
-      status='afaste/aproxime as mãos para controlar o zoom';
-    }else{
-      pcTwoHandBase=null;
-      if(L.length===1)status='faça a pinça para girar';
-    }
+      status='faça duas arminhas para alternar o blueprint';
+    }else if(L.length===1)status='faça a pinça para girar';
   }
   hud((sel?'['+sel.userData.name+'] ':'')+status);
 });
@@ -339,7 +337,7 @@ async function askCam(){
 }
 function toggleControls(){$('controls-panel').classList.toggle('open');}
 function toggleBlueprint(){bp=!bp;hist=[];}
-function resetModel(){rx=.4;ry=.6;vx=vy=0;sel=null;model.scale.setScalar(1);pcTwoHandBase=null;pcTwoPinchWas=false;parts.forEach(p=>p.scale.setScalar(1));}
+function resetModel(){rx=.4;ry=.6;vx=vy=0;sel=null;model.scale.setScalar(1);pcDragPt=null;parts.forEach(p=>p.scale.setScalar(1));}
 function stopExperience(){
   tracking=false;
   if(stream){stream.getTracks().forEach(track=>track.stop());stream=null;streamFace='';}
@@ -375,7 +373,7 @@ async function start(vr){
     if(typeof Hands==='undefined')throw new Error('Biblioteca MediaPipe não carregou. Verifique a conexão com a internet.');
     await hands.initialize();
     lastT=-1;tracking=true;track();
-    hud(vr?'VR: arminhas alternam blueprint • mãos afastando controlam zoom':'PC: arminhas alternam blueprint • pinça gira • mãos afastando controlam zoom');
+    hud(vr?'VR: arminhas alternam blueprint • dois punhos centralizam • pinça gira':'PC: arminhas alternam blueprint • dois punhos centralizam • pinça gira');
   }catch(e){
     const msg=camMsg(e);
     hud(msg);$('camstat').textContent=msg;
