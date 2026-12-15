@@ -611,9 +611,15 @@ function processGaze(){
 }
 function getDeviceScreenAngle(){
   let angle=Number((screen.orientation&&screen.orientation.angle)??window.orientation??0);
-  // Em alguns Androids o sensor mantém 0° mesmo com o VR Box em paisagem.
-  // Nesse caso, a orientação da tela precisa compensar a rotação física.
-  if(Math.abs(angle)!==90&&innerWidth>innerHeight)angle=90;
+  // Alguns navegadores reportam 0° em paisagem. Use a orientação legada
+  // ou o tipo da tela para distinguir landscape-primary de secondary.
+  if(innerWidth>innerHeight&&angle===0){
+    const legacy=Number(window.orientation);
+    const type=String(screen.orientation?.type||'');
+    if(Math.abs(legacy)===90)angle=legacy;
+    else if(type==='landscape-primary')angle=90;
+    else if(type==='landscape-secondary')angle=270;
+  }
   return angle;
 }
 function onDeviceOrientation(e){
