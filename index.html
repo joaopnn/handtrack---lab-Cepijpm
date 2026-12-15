@@ -50,7 +50,20 @@ body.mono #pc-ui,body.mono #pc-cursor{display:block}
 .control-tag{font-size:10px;color:#86efac;margin-left:5px}
 .control-tag.soon{color:#fbbf24}
 @media(max-width:560px){.mode-grid{grid-template-columns:minmax(0,290px)}.mode-card{min-height:115px}}
-#youtube-screen{display:none;position:fixed;z-index:2;left:0;top:0;width:1px;height:1px;box-sizing:border-box;background:#080b12;border:10px solid #593c2c;border-radius:5px;box-shadow:0 8px 24px #000b;pointer-events:auto;overflow:hidden;transform:none;transform-origin:top left}#youtube-screen iframe{width:100%;height:100%;border:0}#screen-actions{position:absolute;right:8px;top:8px;display:flex;gap:5px;z-index:2}#screen-actions button{padding:6px 9px;font-size:11px;opacity:.9}#screen-actions button:hover{opacity:1}#youtube-tools{display:flex;gap:6px;margin-top:7px}#youtube-url{width:100%;min-width:0;box-sizing:border-box;padding:9px;border-radius:8px;background:#10243a;color:#e8f1ff;border:1px solid #315477}body.mono #youtube-screen{max-width:none}@media(max-width:560px){#youtube-screen{border-width:5px}#youtube-tools{flex-direction:column}}</style></head><body>
+#youtube-screen{display:none;position:fixed;z-index:2;left:0;top:0;width:1px;height:1px;box-sizing:border-box;background:#080b12;border:10px solid #593c2c;border-radius:5px;box-shadow:0 8px 24px #000b;pointer-events:auto;overflow:hidden;transform:none;transform-origin:top left}#youtube-screen iframe{width:100%;height:100%;border:0}#screen-actions{position:absolute;right:8px;top:8px;display:flex;gap:5px;z-index:2}#screen-actions button{padding:6px 9px;font-size:11px;opacity:.9}#screen-actions button:hover{opacity:1}#youtube-tools{display:flex;gap:6px;margin-top:7px}#youtube-url{width:100%;min-width:0;box-sizing:border-box;padding:9px;border-radius:8px;background:#10243a;color:#e8f1ff;border:1px solid #315477}body.mono #youtube-screen{max-width:none}@media(max-width:560px){#youtube-screen{border-width:5px}#youtube-tools{flex-direction:column}}
+.ev3-photo-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:7px}
+.ev3-photo-grid a{display:block;min-width:0;text-decoration:none;color:#dbeafe;font-size:10px;text-align:center}
+.ev3-photo-grid img{display:block;width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:7px;border:1px solid #315477;background:#101b2b}
+.ev3-photo-grid span{display:block;padding:3px 0}
+.ev3-credits{display:block!important;margin-top:7px;font-size:9px!important;line-height:1.35;color:#9fb3c8!important}
+#ev3-real-viewer{display:none;position:fixed;inset:0;z-index:80;background:#02060deF;align-items:center;justify-content:center;padding:16px;box-sizing:border-box}
+#ev3-real-viewer.open{display:flex}
+#ev3-real-viewer .ev3-viewer-card{width:min(1100px,96vw);height:min(760px,92vh);display:flex;flex-direction:column;background:#071321;border:1px solid #315477;border-radius:14px;overflow:hidden;box-shadow:0 20px 70px #000c}
+#ev3-real-viewer .ev3-viewer-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;color:#e8f1ff;font-weight:700}
+#ev3-real-viewer iframe{width:100%;height:100%;border:0;min-height:0}
+#ev3-real-viewer .ev3-viewer-head button{padding:7px 12px;background:#14243b;color:#e8f1ff;border:1px solid #315477}
+@media(max-width:560px){.ev3-photo-grid{grid-template-columns:repeat(3,minmax(0,1fr))}#ev3-real-viewer{padding:5px}#ev3-real-viewer .ev3-viewer-card{width:100%;height:88vh}}
+</style></head><body>
 <video id="video" playsinline muted autoplay></video>
 <canvas id="hand-overlay" aria-hidden="true"></canvas>
 <div class="hud" id="h1"></div><div class="hud" id="h2"></div>
@@ -71,6 +84,19 @@ body.mono #pc-ui,body.mono #pc-cursor{display:block}
         <option value="core">Modelo original</option><option value="heart">Coração humano</option>
         <option value="obr">Robô de competição OBR</option><option value="rover">Rover explorador</option><option value="ev3">LEGO MINDSTORMS EV3</option>
       </select><small id="object-info">Modelo modular para explorar em 3D.</small>
+      <div id="ev3-photo-gallery" style="display:none">
+        <button type="button" class="alt" style="width:100%;margin:8px 0" onclick="openEv3RealModel()">Abrir modelo 3D real do robô EV3</button>
+        <div class="ev3-photo-grid">
+          <a href="https://commons.wikimedia.org/wiki/File:Lego_Mindstorms_EV3_brick.jpg" target="_blank" rel="noopener"><img loading="lazy" src="https://upload.wikimedia.org/wikipedia/commons/f/fd/Lego_Mindstorms_EV3_brick.jpg" alt="Bloco inteligente EV3"><span>Bloco EV3</span></a>
+          <a href="https://commons.wikimedia.org/wiki/File:EV3_Large_Motor.jpg" target="_blank" rel="noopener"><img loading="lazy" src="https://upload.wikimedia.org/wikipedia/commons/9/9e/EV3_Large_Motor.jpg" alt="Motor grande EV3"><span>Motor grande</span></a>
+          <a href="https://commons.wikimedia.org/wiki/File:EV3_Medium_Motor.jpg" target="_blank" rel="noopener"><img loading="lazy" src="https://upload.wikimedia.org/wikipedia/commons/5/50/EV3_Medium_Motor.jpg" alt="Motor médio EV3"><span>Motor médio</span></a>
+          <a href="https://commons.wikimedia.org/wiki/File:EV3_Ultrasonic_Sensor.jpg" target="_blank" rel="noopener"><img loading="lazy" src="https://upload.wikimedia.org/wikipedia/commons/7/7e/EV3_Ultrasonic_Sensor.jpg" alt="Sensor ultrassônico EV3"><span>Ultrassônico</span></a>
+          <a href="https://commons.wikimedia.org/wiki/File:EV3_Colour_Sensor.jpg" target="_blank" rel="noopener"><img loading="lazy" src="https://upload.wikimedia.org/wikipedia/commons/c/cf/EV3_Colour_Sensor.jpg" alt="Sensor de cor EV3"><span>Sensor de cor</span></a>
+          <a href="https://commons.wikimedia.org/wiki/File:EV3_Gyro_Sensor.jpg" target="_blank" rel="noopener"><img loading="lazy" src="https://upload.wikimedia.org/wikipedia/commons/0/07/EV3_Gyro_Sensor.jpg" alt="Giroscópio EV3"><span>Giroscópio</span></a>
+          <a href="https://commons.wikimedia.org/wiki/File:EV3_Touch_Sensor.jpg" target="_blank" rel="noopener"><img loading="lazy" src="https://upload.wikimedia.org/wikipedia/commons/3/38/EV3_Touch_Sensor.jpg" alt="Sensor de toque EV3"><span>Sensor de toque</span></a>
+        </div>
+        <small class="ev3-credits">Fotos: Klaus-Dieter Keller (CC BY-SA 3.0) e Jim McTurbo (CC BY-SA 4.0), via Wikimedia Commons. Modelo 3D: ryujintech (CC BY), via Sketchfab.</small>
+      </div>
     </div>
     <div class="control-row"><b>🌸 Cenário / mapa</b>
       <select id="scenario-select" style="width:100%;margin-top:7px;background:#14243b;color:#e8f1ff;border:1px solid #315477">
@@ -121,6 +147,12 @@ body.mono #pc-ui,body.mono #pc-cursor{display:block}
   <button class="alt" onclick="askCam()">Testar permissão da câmera</button>
   <small id="camstat" class="cam-status">A câmera será solicitada quando você iniciar um modo.</small>
   <small class="footnote">A câmera precisa de HTTPS ou localhost. O navegador sempre pede autorização.</small>
+</div>
+<div id="ev3-real-viewer" aria-label="Modelo 3D real LEGO EV3">
+  <div class="ev3-viewer-card">
+    <div class="ev3-viewer-head"><span>LEGO EV3 — modelo 3D da comunidade</span><button type="button" onclick="closeEv3RealModel()">Fechar</button></div>
+    <iframe id="ev3-real-iframe" title="Modelo 3D LEGO EV3" allow="autoplay; fullscreen; xr-spatial-tracking" allowfullscreen loading="lazy"></iframe>
+  </div>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js"></script>
@@ -575,7 +607,19 @@ function chooseObject(id){
   obrModel.visible=id==='obr';roverModel.visible=id==='rover';ev3Model.visible=id==='ev3';
   bp=false;sel=null;grab=false;resetModel();
   $('object-info').textContent=objectInfo[id]||'';
+  const gallery=$('ev3-photo-gallery');if(gallery)gallery.style.display=id==='ev3'?'block':'none';
   hud('objeto: '+({core:'modelo original',heart:'coração humano',obr:'robô OBR',rover:'rover',ev3:'LEGO MINDSTORMS EV3'}[id]));
+}
+function openEv3RealModel(){
+  const viewer=$('ev3-real-viewer'),frame=$('ev3-real-iframe');
+  if(!viewer||!frame)return;
+  if(!frame.src||frame.src==='about:blank')frame.src='https://sketchfab.com/models/cc48084a77654a2a8f3364c718d3d26e/embed?autostart=1&ui_theme=dark';
+  viewer.classList.add('open');
+}
+function closeEv3RealModel(){
+  const viewer=$('ev3-real-viewer'),frame=$('ev3-real-iframe');
+  if(viewer)viewer.classList.remove('open');
+  if(frame)frame.src='about:blank';
 }
 /* Blueprint universal: contornos técnicos para cada peça de cada modelo. */
 const blueprintLines=new THREE.Group();model.add(blueprintLines);
