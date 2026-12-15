@@ -593,11 +593,11 @@ async function start(vr){
     try{navigator.wakeLock?.request('screen').catch(()=>{});}catch(e){}
   }
   try{
+    if(vr){try{await enableGyro();}catch(gyroError){$('gyro-status').textContent=gyroError.message+' Use toque se o sensor não estiver disponível.';}}
     hud('Abrindo câmera…');
     video.srcObject=await getStream();
     await video.play();
     bg.visible=!vr;
-    if(vr){try{await enableGyro();}catch(gyroError){$('gyro-status').textContent=gyroError.message+' Use toque se o sensor não estiver disponível.';}}
     ar=video.videoWidth/video.videoHeight||4/3;
     hud('Carregando rastreamento das mãos…');
     if(typeof Hands==='undefined')throw new Error('Biblioteca MediaPipe não carregou. Verifique a conexão com a internet.');
