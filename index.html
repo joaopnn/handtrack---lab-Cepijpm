@@ -7,6 +7,7 @@
 html,body{margin:0;height:100%;background:#05070d;overflow:hidden;font-family:system-ui,sans-serif;color:#e8f1ff;touch-action:none}
 canvas{display:block}
 #video{position:fixed;width:2px;height:2px;opacity:0;pointer-events:none}
+#hand-overlay{display:none;position:fixed;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}body.mono #hand-overlay{display:block}
 #start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(5,7,13,.88);text-align:center;padding:20px;z-index:5}
 h2{margin:0;font-size:24px}
 button,select{font:inherit;padding:12px 18px;border-radius:10px;border:0;background:#22d3ee;color:#04222a;font-weight:600}
@@ -51,6 +52,7 @@ body.mono #pc-ui,body.mono #pc-cursor{display:block}
 @media(max-width:560px){.mode-grid{grid-template-columns:minmax(0,290px)}.mode-card{min-height:115px}}
 #youtube-screen{display:none;position:fixed;z-index:2;left:0;top:0;width:1px;height:1px;box-sizing:border-box;background:#080b12;border:10px solid #593c2c;border-radius:5px;box-shadow:0 8px 24px #000b;pointer-events:auto;overflow:hidden;transform:none;transform-origin:top left}#youtube-screen iframe{width:100%;height:100%;border:0}#screen-actions{position:absolute;right:8px;top:8px;display:flex;gap:5px;z-index:2}#screen-actions button{padding:6px 9px;font-size:11px;opacity:.9}#screen-actions button:hover{opacity:1}#youtube-tools{display:flex;gap:6px;margin-top:7px}#youtube-url{width:100%;min-width:0;box-sizing:border-box;padding:9px;border-radius:8px;background:#10243a;color:#e8f1ff;border:1px solid #315477}body.mono #youtube-screen{max-width:none}@media(max-width:560px){#youtube-screen{border-width:5px}#youtube-tools{flex-direction:column}}</style></head><body>
 <video id="video" playsinline muted autoplay></video>
+<canvas id="hand-overlay" aria-hidden="true"></canvas>
 <div class="hud" id="h1"></div><div class="hud" id="h2"></div>
 <div id="pc-ui">
   <div id="pc-controls">
@@ -601,53 +603,32 @@ function processGaze(){
   }
 }
 function getDeviceScreenAngle(){
-  // A dimensão atual da viewport é a referência para saber se a página
-  // está realmente em paisagem. Alguns navegadores mantêm type/angle
-  // do sensor em portrait mesmo depois de girar a tela.
-  const isLandscape=innerWidth>innerHeight;
-  const type=screen.orientation?.type||'';
+  // Use o ângulo real reportado pelo sistema. O tipo landscape-primary
+  // não deve sobrescrever um ângulo numérico diferente do aparelho.
   const modern=screen.orientation?.angle;
-  const legacy=Number(window.orientation);
-
-  if(isLandscape){
-    if(type==='landscape-secondary')return 270;
-    if(type==='landscape-primary')return 90;
-    // Ignora valores portrait ou 0° contraditórios com a viewport horizontal.
-    if(Number.isFinite(modern)&&modern!==0&&modern!==180)return modern;
-    if(Number.isFinite(legacy)&&legacy!==0&&legacy!==180)return legacy;
-    return 90;
-  }
-
+  if(Number.isFinite(modern))return ((modern%360)+360)%360;
+  const legacy=window.orientation;
+  if(typeof legacy==='number'&&Number.isFinite(legacy))return ((legacy%360)+360)%360;
+  const type=screen.orientation?.type||'';
+  if(type==='landscape-primary')return 90;
+  if(type==='landscape-secondary')return 270;
   if(type==='portrait-secondary')return 180;
-  if(type==='portrait-primary')return 0;
-  if(Number.isFinite(modern)&&(modern===0||modern===180))return modern;
-  if(Number.isFinite(legacy)&&(legacy===0||legacy===180))return legacy;
   return 0;
 }
 function onDeviceOrientation(e){
   if(e.alpha==null||e.beta==null||e.gamma==null)return;
-  if(gazeEnabled){
-    if(gazeBaseBeta===null){gazeBaseBeta=e.beta;gazeBaseGamma=e.gamma;}
-    const orient=getDeviceScreenAngle();
-    let dx=e.gamma-gazeBaseGamma,dy=e.beta-gazeBaseBeta;
-    if(orient===90){const q=dx;dx=dy;dy=-q;}else if(orient===270||orient===-90){const q=dx;dx=-dy;dy=q;}
-    // O cursor permanece centralizado; a orientação da câmera move o cenário sob ele.
-    gazeX=innerWidth/2;gazeY=innerHeight/2;
-  }
   const orient=getDeviceScreenAngle()*Math.PI/180;
   gyroEuler.set(e.beta*Math.PI/180,e.alpha*Math.PI/180,-e.gamma*Math.PI/180,'YXZ');
   gyroQ.setFromEuler(gyroEuler);gyroQ.multiply(gyroQ1);
-  gyroQ0.setFromAxisAngle(new THREE.Vector3(0,0,1),-orient);gyroQ.multiply(gyroQ0);
-  // Calibra a direção inicial para o cenário começar à frente; depois o mundo permanece fixo.
+  gyroQ0.setFromAxisAngle(new THREE.Vector3(0,0,1),-orient);
+  gyroQ.multiply(gyroQ0);
   if(!gyroReferenceQ)gyroReferenceQ=gyroQ.clone().invert();
-  // Aplica a mudança de orientação no referencial do mundo (delta à esquerda).
-  // Isso mantém os eixos da câmera alinhados com a orientação corrigida da tela.
+  // O delta absoluto elimina a orientação inicial. Reaplicamos a rotação
+  // da tela por conjugação para converter os eixos naturais do sensor
+  // para os eixos reais da tela em paisagem (sem misturar pitch e roll).
   const relativeQ=gyroQ.clone().multiply(gyroReferenceQ);
-  // A câmera usa ordem YXZ: X é a inclinação vertical (olhar para cima/baixo).
-  // Invertemos somente esse componente, preservando o eixo horizontal e o roll.
-  const viewEuler=new THREE.Euler().setFromQuaternion(relativeQ,'YXZ');
-  viewEuler.x=-viewEuler.x;
-  cam.quaternion.setFromEuler(viewEuler);
+  const screenQ=gyroQ0.clone().invert().multiply(relativeQ).multiply(gyroQ0);
+  cam.quaternion.copy(screenQ);
   if(gazeEnabled)processGaze();
 }
 // Clique/toque direto no botão 3D, além da seleção por permanência do olhar.
@@ -713,10 +694,39 @@ function isClosedFist(lm){
   return folded(8,6)&&folded(12,10)&&folded(16,14)&&folded(20,18);
 }
 
+const handOverlay=$('hand-overlay'),handOverlayCtx=handOverlay.getContext('2d');
+function resizeHandOverlay(){
+  const dpr=Math.min(window.devicePixelRatio||1,2);
+  handOverlay.width=Math.round(innerWidth*dpr);
+  handOverlay.height=Math.round(innerHeight*dpr);
+  handOverlay.style.width=innerWidth+'px';handOverlay.style.height=innerHeight+'px';
+  handOverlayCtx.setTransform(dpr,0,0,dpr,0,0);
+}
+function drawPcHandSkeleton(landmarks){
+  const ctx=handOverlayCtx,w=innerWidth,h=innerHeight;
+  ctx.clearRect(0,0,w,h);
+  if(VR||!tracking||!landmarks?.length)return;
+  const colors=['#35e7ff','#a5f3fc'];
+  landmarks.slice(0,2).forEach((lm,index)=>{
+    const xy=lm.map(p=>({x:sx(p.x)*w,y:p.y*h}));
+    ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
+    ctx.shadowColor=colors[index];ctx.shadowBlur=10;
+    ctx.strokeStyle=colors[index];ctx.lineWidth=2.5;
+    for(const [a,b] of CONN){
+      ctx.beginPath();ctx.moveTo(xy[a].x,xy[a].y);ctx.lineTo(xy[b].x,xy[b].y);ctx.stroke();
+    }
+    ctx.shadowBlur=7;ctx.fillStyle='#e0fbff';
+    for(const p of xy){ctx.beginPath();ctx.arc(p.x,p.y,3.1,0,Math.PI*2);ctx.fill();}
+    ctx.restore();
+  });
+}
+resizeHandOverlay();
+window.addEventListener('resize',resizeHandOverlay);
 const hands=new Hands({locateFile:f=>'https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/'+f});
 hands.setOptions({maxNumHands:2,modelComplexity:0,minDetectionConfidence:.6,minTrackingConfidence:.5});
 hands.onResults(r=>{
   const L=r.multiHandLandmarks||[],now=performance.now();
+  drawPcHandSkeleton(L);
   const asp=VR?(innerWidth/2)/innerHeight:innerWidth/innerHeight;
   const handDepth=3.0,hH=Math.tan(25*Math.PI/180)*handDepth,hW=hH*asp;
   let pinching=null,status='mostre as mãos';
