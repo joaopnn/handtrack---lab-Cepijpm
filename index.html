@@ -676,7 +676,7 @@ async function loadEv3LDrawModel(){
     const library='https://cdn.jsdelivr.net/gh/gkjohnson/ldraw-parts-library@master/complete/ldraw/';
     loader.setPartsLibraryPath(library);
     stage='carregamento das cores LDraw';
-    await loader.preloadMaterials('https://raw.githubusercontent.com/gkjohnson/ldraw-parts-library/master/complete/ldraw/LDConfig.ldr');
+    await loader.preloadMaterials('https://cdn.jsdelivr.net/gh/gkjohnson/ldraw-parts-library@master/complete/ldraw/LDConfig.ldr');
     stage='download do modelo EV3 TRACK3R espelhado no GitHub';
     // Cópia do MPD original do OMR (Philippe Hurbain), publicada em repositório
     // que permite acesso cross-origin; elimina o endpoint OMR e proxies CORS instáveis.
