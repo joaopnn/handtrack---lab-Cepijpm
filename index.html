@@ -627,7 +627,7 @@ function onDeviceOrientation(e){
   if(!gyroReferenceQ)gyroReferenceQ=gyroQ.clone().invert();
   // Aplica a mudança de orientação no referencial do mundo (delta à esquerda).
   // Isso mantém os eixos da câmera alinhados com a orientação corrigida da tela.
-  const relativeQ=gyroQ.clone().multiply(gyroReferenceQ);
+  const relativeQ=gyroQ.clone().multiply(gyroReferenceQ).invert();
   cam.quaternion.copy(relativeQ);
   if(gazeEnabled)processGaze();
 }
