@@ -610,10 +610,12 @@ function processGaze(){
   }
 }
 function getDeviceScreenAngle(){
-  let angle=Number((screen.orientation&&screen.orientation.angle)??window.orientation??0);
-  // Alguns navegadores mantêm angle=0 mesmo com o telefone deitado no VR Box.
-  if(Math.abs(angle)!==90&&innerWidth>innerHeight)angle=90;
-  return angle;
+  // Use a orientação real da tela. Forçar 90° apenas porque a janela está
+  // em paisagem troca os eixos em aparelhos que reportam 0° ou 180°.
+  const raw=(screen.orientation&&Number.isFinite(screen.orientation.angle))
+    ?screen.orientation.angle
+    :(Number.isFinite(Number(window.orientation))?Number(window.orientation):0);
+  return ((raw%360)+360)%360;
 }
 function onDeviceOrientation(e){
   if(e.alpha==null||e.beta==null||e.gamma==null)return;
@@ -631,7 +633,9 @@ function onDeviceOrientation(e){
   gyroQ0.setFromAxisAngle(new THREE.Vector3(0,0,1),-orient);gyroQ.multiply(gyroQ0);
   // Calibra a direção inicial para o cenário começar à frente; depois o mundo permanece fixo.
   if(!gyroReferenceQ)gyroReferenceQ=gyroQ.clone().invert();
-  const relativeQ=gyroQ.clone().multiply(gyroReferenceQ);
+  // A referência deve ser aplicada antes da orientação atual.
+  // Inverter a ordem mistura os eixos quando o aparelho começa inclinado.
+  const relativeQ=gyroReferenceQ.clone().multiply(gyroQ);
   cam.quaternion.copy(relativeQ);
   if(gazeEnabled)processGaze();
 }
