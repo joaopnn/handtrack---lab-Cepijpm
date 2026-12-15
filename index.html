@@ -60,7 +60,7 @@ body.mono #pc-ui,body.mono #pc-cursor{display:block}
     <button onclick="resetModel()">Centralizar</button>
     <button onclick="stopExperience()">Voltar</button>
   </div>
-  <div id="pc-hint">Duas arminhas: abrir/fechar blueprint. Dois punhos: centralizar o modelo. Pinça com uma mão: girar.</div>
+  <div id="pc-hint">Afaste as duas mãos e depois aproxime para abrir/fechar o Blueprint. Dois punhos: centralizar. Pinça com uma mão: girar.</div>
 </div>
 <div id="controls-menu">
   <button onclick="toggleControls()">Controles</button>
@@ -86,7 +86,7 @@ body.mono #pc-ui,body.mono #pc-cursor{display:block}
       <small>Giro automático e visão técnica podem ser ligados ou desligados.</small>
     </div>
     <div class="control-row"><b>🤏 Pinça com uma mão <span class="control-tag">ATIVO</span></b><small>Segure e arraste para girar o modelo.</small></div>
-    <div class="control-row"><b>👉 Arminhas com as duas mãos <span class="control-tag">ATIVO</span></b><small>Abre e fecha o blueprint, tanto no VR quanto no PC. É o único gesto que alterna o blueprint.</small></div>
+    <div class="control-row"><b>👉 Blueprint por gesto <span class="control-tag">ATIVO</span></b><small>VR: arminhas com as duas mãos. PC: afaste as duas mãos e depois aproxime para abrir/fechar o Blueprint.</small></div>
     <div class="control-row"><b>✊ Dois punhos fechados <span class="control-tag">ATIVO</span></b><small>Mantenha os dois punhos fechados por um instante para centralizar o modelo.</small></div>
     <div class="control-row" id="fist-config">
       <b>Configuração dos punhos</b>
@@ -773,7 +773,7 @@ hands.onResults(r=>{
     if(on&&!pinching)pinching={x:sx((lm[4].x+lm[8].x)/2),y:(lm[4].y+lm[8].y)/2};
   });
 
-  const bothGuns=L.length>=2&&isFingerGun(L[0])&&isFingerGun(L[1]);
+  const bothGuns=VR&&L.length>=2&&isFingerGun(L[0])&&isFingerGun(L[1]);
   const bothFists=L.length>=2&&isClosedFist(L[0])&&isClosedFist(L[1]);
   if(bothFists){
     if(!fistSince)fistSince=now;
@@ -1043,7 +1043,7 @@ async function start(vr){
     if(typeof Hands==='undefined')throw new Error('Biblioteca MediaPipe não carregou. Verifique a conexão com a internet.');
     await hands.initialize();
     lastT=-1;tracking=true;track();
-    hud(vr?'VR: arminhas = blueprint • dois punhos = centralizar • pinça = girar':'PC: arminhas = blueprint • dois punhos = centralizar • pinça = girar');
+    hud(vr?'VR: arminhas = blueprint • dois punhos = centralizar • pinça = girar':'PC: afastar e aproximar as mãos = blueprint • dois punhos = centralizar • pinça = girar');
   }catch(e){
     const msg=camMsg(e);
     hud(msg);$('camstat').textContent=msg;
