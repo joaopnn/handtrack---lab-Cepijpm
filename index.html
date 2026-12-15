@@ -304,7 +304,7 @@ const hands3d=[0,1].map(()=>{
 let rx=.4,ry=.6,vx=0,vy=0,t=0,pinchPt=null,hist=[],cool=0,sel=null,grab=false;
 let pcPinchWas=false,pcLastClick=0,pcCursorX=innerWidth/2,pcCursorY=innerHeight/2;
 let pcSmoothX=pcCursorX,pcSmoothY=pcCursorY;
-let pcDragPt=null,pcBpCooldown=0,gunWasActive=false,fistWasActive=false,fistSince=0;
+let pcDragPt=null,pcDragSmooth=null,pcBpCooldown=0,gunWasActive=false,fistWasActive=false,fistSince=0;
 let fistSensitivity=1.12;
 function pick(pt){                    // peça mais perto do ponto da pinça
   const asp=VR?(innerWidth/2)/innerHeight:innerWidth/innerHeight;
@@ -344,7 +344,7 @@ hands.onResults(r=>{
     const lm=L[i];g.visible=!!lm;if(!lm)return;
     lm.forEach((p,k)=>g.userData.a.setXYZ(k,(sx(p.x)*2-1)*hW,-(p.y*2-1)*hH,HZ));
     g.userData.a.needsUpdate=true;
-    const on=d(lm[4],lm[8])/d(lm[0],lm[9])<(pinchPt?0.48:0.36);
+    const on=d(lm[4],lm[8])/d(lm[0],lm[9])<(pinchPt?0.58:0.43);
     g.userData.lines.material.color.set(on?0xfacc15:0x22d3ee);
     if(on&&!pinching)pinching={x:sx((lm[4].x+lm[8].x)/2),y:(lm[4].y+lm[8].y)/2};
   });
@@ -378,7 +378,9 @@ hands.onResults(r=>{
     $('pc-cursor').style.opacity='0';
     if(lm&&pinching){
       // A primeira mão pode controlar o giro mesmo quando a outra também aparece na câmera.
-      const pt={x:sx((lm[4].x+lm[8].x)/2),y:(lm[4].y+lm[8].y)/2};
+      const rawPt={x:sx((lm[4].x+lm[8].x)/2),y:(lm[4].y+lm[8].y)/2};
+      const pt=pcDragSmooth?{x:pcDragSmooth.x+(rawPt.x-pcDragSmooth.x)*.72,y:pcDragSmooth.y+(rawPt.y-pcDragSmooth.y)*.72}:rawPt;
+      pcDragSmooth=pt;
       if(pcDragPt){
         const dx=pt.x-pcDragPt.x,dy=pt.y-pcDragPt.y;
         ry+=dx*6.2;rx+=dy*6.2;
@@ -387,17 +389,19 @@ hands.onResults(r=>{
       pcDragPt=pt;pcPinchWas=true;
       status='pinça e arraste: girando modelo';
     }else{
-      pcDragPt=null;pcPinchWas=false;
+      pcDragPt=null;pcDragSmooth=null;pcPinchWas=false;
       status=L.length?'faça pinça e arraste para girar':'mostre uma ou duas mãos';
     }
     pinchPt=null;grab=false;hist=[];
   }else if(pinching){                 // VR: pinça gira somente o modelo inteiro
     sel=null;grab=false;
+    const smooth=pinchPt?{x:pinchPt.x+(pinching.x-pinchPt.x)*.72,y:pinchPt.y+(pinching.y-pinchPt.y)*.72}:pinching;
     if(pinchPt){
-      const dx=pinching.x-pinchPt.x,dy=pinching.y-pinchPt.y;
-      ry+=dx*5;rx+=dy*5;vx=vy=0;
+      const dx=smooth.x-pinchPt.x,dy=smooth.y-pinchPt.y;
+      ry+=dx*5.8;rx+=dy*5.8;
+      vx=dy*5.8*.14;vy=dx*5.8*.14;
     }
-    pinchPt=pinching;hist=[];status='girando modelo';
+    pinchPt=smooth;hist=[];status='girando modelo';
   }else{
     pinchPt=null;grab=false;
     if(L.length===2){
