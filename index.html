@@ -47,7 +47,7 @@ body.mono #pc-ui,body.mono #pc-cursor{display:block}
 .control-tag{font-size:10px;color:#86efac;margin-left:5px}
 .control-tag.soon{color:#fbbf24}
 @media(max-width:560px){.mode-grid{grid-template-columns:minmax(0,290px)}.mode-card{min-height:115px}}
-#youtube-screen{display:none;position:fixed;z-index:4;left:50%;top:47%;transform:translate(-50%,-50%);width:min(76vw,1050px);aspect-ratio:16/9;background:#080b12;border:12px solid #593c2c;border-radius:18px;box-shadow:0 18px 60px #000b;pointer-events:auto;overflow:hidden}#youtube-screen iframe{width:100%;height:100%;border:0}#screen-actions{position:absolute;right:8px;top:8px;display:flex;gap:5px;z-index:2}#screen-actions button{padding:6px 9px;font-size:11px;opacity:.9}#screen-actions button:hover{opacity:1}#youtube-tools{display:flex;gap:6px;margin-top:7px}#youtube-url{width:100%;min-width:0;box-sizing:border-box;padding:9px;border-radius:8px;background:#10243a;color:#e8f1ff;border:1px solid #315477}body.mono #youtube-screen{width:min(72vw,900px)}@media(max-width:560px){#youtube-screen{width:86vw;border-width:6px}#youtube-tools{flex-direction:column}}</style></head><body>
+#youtube-screen{display:none;position:fixed;z-index:2;left:0;top:0;width:1px;height:1px;box-sizing:border-box;background:#080b12;border:10px solid #593c2c;border-radius:5px;box-shadow:0 8px 24px #000b;pointer-events:auto;overflow:hidden;transform:none;transform-origin:top left}#youtube-screen iframe{width:100%;height:100%;border:0}#screen-actions{position:absolute;right:8px;top:8px;display:flex;gap:5px;z-index:2}#screen-actions button{padding:6px 9px;font-size:11px;opacity:.9}#screen-actions button:hover{opacity:1}#youtube-tools{display:flex;gap:6px;margin-top:7px}#youtube-url{width:100%;min-width:0;box-sizing:border-box;padding:9px;border-radius:8px;background:#10243a;color:#e8f1ff;border:1px solid #315477}body.mono #youtube-screen{max-width:none}@media(max-width:560px){#youtube-screen{border-width:5px}#youtube-tools{flex-direction:column}}</style></head><body>
 <video id="video" playsinline muted autoplay></video>
 <div class="hud" id="h1"></div><div class="hud" id="h2"></div>
 <div id="pc-ui">
@@ -253,6 +253,23 @@ function chooseScenario(id){
   scene.background.set(id==='sakura'?0x9bbbd1:id==='home'?0x241b19:id==='mixed'?0x05070d:0x0b0f1a);
   if(id!=='home')$('youtube-frame').src='';
   hud('cenário: '+({lab:'laboratório',sakura:'jardim de cerejeiras',home:'casa',mixed:'realidade mista'}[id]));
+}
+// Alinha o vídeo HTML à superfície física do telão dentro da sala 3D.
+const screenProjector=new THREE.PerspectiveCamera(50,1,.1,50);
+function positionYoutubeScreen(){
+  if(activeScenario!=='home'||$('youtube-screen').style.display==='none')return;
+  const w=innerWidth,h=innerHeight;
+  screenProjector.aspect=w/h;screenProjector.position.set(0,0,CZ);screenProjector.rotation.set(0,0,0);screenProjector.updateProjectionMatrix();screenProjector.updateMatrixWorld();
+  const corners=[
+    new THREE.Vector3(-2.675,2.375,-4.77),
+    new THREE.Vector3( 2.675,2.375,-4.77),
+    new THREE.Vector3(-2.675,-.575,-4.77),
+    new THREE.Vector3( 2.675,-.575,-4.77)
+  ].map(p=>p.project(screenProjector));
+  const xs=corners.map(p=>(p.x+1)*.5*w),ys=corners.map(p=>(1-p.y)*.5*h);
+  const left=Math.min(...xs),top=Math.min(...ys),width=Math.max(...xs)-left,height=Math.max(...ys)-top;
+  const el=$('youtube-screen');
+  el.style.left=left+'px';el.style.top=top+'px';el.style.width=width+'px';el.style.height=height+'px';
 }
 function youtubeId(raw){
   try{const u=new URL(raw);if(u.hostname==='youtu.be')return u.pathname.slice(1);if(u.hostname.includes('youtube.com'))return u.searchParams.get('v')||u.pathname.split('/').filter(Boolean).pop();}catch(e){}
@@ -610,6 +627,7 @@ function frame(){
   grid.material.opacity=t*.7;cage.material.opacity=t*.8;axes.material.opacity=t*.9;
   blueprintMaterials.forEach(mat=>{mat.opacity=t*.95;});
   const w=innerWidth,h=innerHeight;
+  positionYoutubeScreen();
   const hb=Math.tan(25*Math.PI/180)*(CZ+10)*2,ab=VR?(w/2)/h:w/h;
   bg.scale.set(hb*ab*1.03*(mirror?-1:1),hb*1.03,1);
   renderer.setScissorTest(true);
