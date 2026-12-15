@@ -643,7 +643,11 @@ function onDeviceOrientation(e){
   // Aplica a mudança de orientação no referencial do mundo (delta à esquerda).
   // Isso mantém os eixos da câmera alinhados com a orientação corrigida da tela.
   const relativeQ=gyroQ.clone().multiply(gyroReferenceQ);
-  cam.quaternion.copy(relativeQ);
+  // A câmera usa ordem YXZ: X é a inclinação vertical (olhar para cima/baixo).
+  // Invertemos somente esse componente, preservando o eixo horizontal e o roll.
+  const viewEuler=new THREE.Euler().setFromQuaternion(relativeQ,'YXZ');
+  viewEuler.x=-viewEuler.x;
+  cam.quaternion.setFromEuler(viewEuler);
   if(gazeEnabled)processGaze();
 }
 // Clique/toque direto no botão 3D, além da seleção por permanência do olhar.
