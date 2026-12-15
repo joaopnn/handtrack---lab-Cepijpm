@@ -669,7 +669,7 @@ async function loadEv3LDrawModel(){
   status.textContent='Preparando o carregador do modelo EV3 TRACK3R…';
   try{
     stage='importação do LDrawLoader';
-    const module=await import('https://esm.sh/three@0.128.0/examples/jsm/loaders/LDrawLoader.js?bundle');
+    const module=await import('https://esm.sh/three@0.160.0/examples/jsm/loaders/LDrawLoader.js?bundle');
     const LDrawLoader=module.LDrawLoader;
     if(typeof LDrawLoader!=='function')throw new Error('O módulo não disponibilizou LDrawLoader.');
     const loader=new LDrawLoader();
