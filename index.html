@@ -658,34 +658,38 @@ function closeEv3RealModel(){
   if(frame)frame.src='about:blank';
 }
 
-/* Modelo alternativo: montagem EV3 comunitária em formato aberto LDraw. */
+/* Modelo EV3 TRACK3R da Official Model Repository do LDraw. */
 let ev3LDrawLoaded=false,ev3LDrawLoading=false;
 async function loadEv3LDrawModel(){
   const status=$('ev3-ldraw-status');
-  if(ev3LDrawLoaded){status.textContent='Modelo LDraw já carregado na cena. O Sketchfab continua disponível no botão acima.';return;}
+  if(ev3LDrawLoaded){status.textContent='EV3 TRACK3R já está carregado na cena. O Sketchfab continua disponível.';return;}
   if(ev3LDrawLoading)return;
   ev3LDrawLoading=true;
-  status.textContent='Carregando o modelo EV3 TRACK3R (LDraw) e a biblioteca de peças…';
+  let stage='inicialização';
+  status.textContent='Preparando o carregador do modelo EV3 TRACK3R…';
   try{
-    const [{LDrawLoader},{LDrawConditionalLineMaterial}]=await Promise.all([
-      import('https://esm.sh/three@0.128.0/examples/jsm/loaders/LDrawLoader.js?bundle'),
-      import('https://esm.sh/three@0.128.0/examples/jsm/materials/LDrawConditionalLineMaterial.js?bundle')
-    ]);
+    stage='importação do LDrawLoader';
+    const module=await import('https://esm.sh/three@0.128.0/examples/jsm/loaders/LDrawLoader.js?bundle');
+    const LDrawLoader=module.LDrawLoader;
+    if(typeof LDrawLoader!=='function')throw new Error('O módulo não disponibilizou LDrawLoader.');
     const loader=new LDrawLoader();
-    loader.setConditionalLineMaterial(LDrawConditionalLineMaterial);
     const library='https://raw.githubusercontent.com/gkjohnson/ldraw-parts-library/master/complete/ldraw/';
     loader.setPartsLibraryPath(library);
+    stage='carregamento das cores LDraw';
     await loader.preloadMaterials('https://raw.githubusercontent.com/gkjohnson/ldraw-parts-library/master/colors/ldcfgalt.ldr');
+    stage='download do arquivo oficial EV3 TRACK3R';
+    const modelUrl='https://library.ldraw.org/media/omr_models/1531/31313-1_Track3r.mpd';
     await new Promise((resolve,reject)=>{
-      loader.load('https://www.brickshelf.com/gallery/Philo/SetModels/Set31313/31313_-_mindstorms_ev3_-_track3r.mpd',group=>{
+      loader.load(modelUrl,group=>{
         try{
+          stage='preparação da geometria do TRACK3R';
           group.rotation.x=Math.PI;
           group.updateMatrixWorld(true);
           const bounds=new THREE.Box3().setFromObject(group);
           const size=bounds.getSize(new THREE.Vector3());
           const center=bounds.getCenter(new THREE.Vector3());
           const maxDim=Math.max(size.x,size.y,size.z);
-          if(!Number.isFinite(maxDim)||maxDim<=0)throw new Error('O arquivo LDraw não contém geometria válida.');
+          if(!Number.isFinite(maxDim)||maxDim<=0)throw new Error('O arquivo oficial não contém geometria válida.');
           const scale=2.7/maxDim;
           group.scale.setScalar(scale);
           group.position.copy(center).multiplyScalar(-scale);
@@ -697,19 +701,22 @@ async function loadEv3LDrawModel(){
             }
           });
           for(const child of [...ev3Model.children])child.visible=false;
-          group.name='EV3_LDraw_Community_Robot';
+          group.name='EV3_TRACK3R_LDraw_OMR';
           ev3Model.add(group);
           ev3LDrawLoaded=true;
           resolve();
         }catch(error){reject(error);}
-      },undefined,reject);
+      },xhr=>{
+        if(xhr&&xhr.total)status.textContent='Baixando modelo EV3 TRACK3R: '+Math.round(xhr.loaded/xhr.total*100)+'%';
+      },error=>reject(error||new Error('Falha de rede ao baixar o MPD.')));
     });
-    status.textContent='EV3 TRACK3R carregado na cena a partir do modelo LDraw de Philippe Hurbain. O Sketchfab continua disponível.';
+    status.textContent='EV3 TRACK3R oficial carregado na cena. Autor do modelo: Philippe Hurbain. O Sketchfab continua disponível.';
     hud('EV3 TRACK3R carregado');
   }catch(error){
-    console.warn('Falha ao carregar modelo LDraw:',error);
-    status.textContent='Falha ao carregar o TRACK3R. O servidor pode bloquear CORS ou a biblioteca pode estar indisponível. O modelo EV3 anterior e o Sketchfab foram mantidos.';
-    hud('falha ao carregar LDraw — modelo anterior mantido');
+    console.error('Falha no carregamento do EV3 TRACK3R:',stage,error);
+    const detail=(error&&error.message)?error.message:String(error||'erro desconhecido');
+    status.textContent='Falha em '+stage+': '+detail+'. O modelo EV3 anterior e o Sketchfab foram mantidos.';
+    hud('falha ao carregar TRACK3R');
   }finally{
     ev3LDrawLoading=false;
   }
