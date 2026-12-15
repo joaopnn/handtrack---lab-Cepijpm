@@ -149,7 +149,7 @@ gazeMenuFace.material.map=gazeMenuTexture;gazeMenuFace.material.color.set(0xffff
 gazeMenu3D.position.set(-2.8,-2.05,-2.2);gazeMenu3D.lookAt(0,0,6);gazeMenu3D.visible=false;scene.add(gazeMenu3D);
 const gazeRaycaster=new THREE.Raycaster();
 // Painel 3D de olhar: fica preso ao mesmo cenário do botão e acompanha sua posição no mundo.
-const gazePanel3D=new THREE.Group();gazeMenu3D.add(gazePanel3D);gazePanel3D.position.set(1.05,.72,.02);gazePanel3D.visible=false;
+const gazePanel3D=new THREE.Group();gazeMenu3D.add(gazePanel3D);gazePanel3D.position.set(1.12,.82,.02);gazePanel3D.visible=false;
 const gazePanelBack=new THREE.Mesh(new THREE.PlaneGeometry(1.62,1.42),new THREE.MeshBasicMaterial({color:0x071321,transparent:true,opacity:.96,side:THREE.DoubleSide}));
 gazePanel3D.add(gazePanelBack);
 const gazePanelHits=[];
@@ -290,7 +290,7 @@ function chooseScenario(id){
   // O menu pertence ao grupo 3D do cenário ativo, nunca à interface da tela.
   const scenarioRoot=id==='lab'?lab:id==='sakura'?sakura:id==='home'?house:mixedWorld;
   scenarioRoot.add(gazeMenu3D);
-  gazeMenu3D.position.set(2.8,-2.05,-2.2);
+  gazeMenu3D.position.set(-2.8,-2.05,-2.2);
   gazeMenu3D.rotation.set(0,0,0);
   gazeMenu3D.lookAt(0,0,6);
   lab.visible=id==='lab';sakura.visible=id==='sakura';house.visible=id==='home';
@@ -852,7 +852,7 @@ async function start(vr){
   mirror=$('cam').value==='user';
   document.body.classList.toggle('mono',!vr);
   $('pc-cursor').style.opacity='1';
-  $('controls-menu').style.display='block';
+  $('controls-menu').style.display=vr?'none':'block';
   $('start').style.display='none';
   if(vr){
     (document.documentElement.requestFullscreen?.()||Promise.resolve())
