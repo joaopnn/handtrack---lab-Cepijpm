@@ -31,7 +31,7 @@ small{opacity:.75;max-width:440px;line-height:1.5}
 .footnote{font-size:11px}
 #pc-ui{display:none;position:fixed;inset:0;z-index:3;pointer-events:none}
 #pc-cursor{position:fixed;left:50%;top:50%;width:25px;height:25px;border:2px solid #22d3ee;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 14px #22d3ee;background:#22d3ee22;display:none;z-index:8;pointer-events:none}
-#gaze-cursor{position:fixed;left:50%;top:50%;width:34px;height:34px;border:2px solid #67e8f9;border-radius:50%;transform:translate(-50%,-50%);z-index:30;pointer-events:none;display:none;box-shadow:0 0 12px #22d3ee;background:#22d3ee12}#gaze-cursor:before,#gaze-cursor:after{content:"";position:absolute;background:#67e8f9;left:50%;top:50%;transform:translate(-50%,-50%)}#gaze-cursor:before{width:2px;height:48px}#gaze-cursor:after{height:2px;width:48px}#gaze-cursor.active{border-color:#facc15;box-shadow:0 0 16px #facc15}#gaze-cursor .gaze-progress{position:absolute;inset:-6px;border:3px solid transparent;border-top-color:#facc15;border-radius:50%;transform:rotate(-90deg)}
+#gaze-cursor{position:fixed;left:50%;top:50%;width:8px;height:8px;border:0;border-radius:50%;transform:translate(-50%,-50%);z-index:30;pointer-events:none;display:none;background:#facc15;box-shadow:0 0 9px 3px #facc15aa}#gaze-cursor.active{background:#67e8f9;box-shadow:0 0 12px 4px #67e8f9}
 #gaze-anchor{display:none;position:fixed;left:50%;bottom:9%;transform:translateX(-50%);z-index:29;padding:13px 28px;border:2px solid #67e8f9;border-radius:12px;background:#071827eF;color:#e8f1ff;font-weight:800;letter-spacing:2px;box-shadow:0 0 22px #22d3ee88;pointer-events:auto}#gaze-anchor.visible{display:block}
 #pc-cursor.pinching{background:#facc15aa;border-color:#facc15;transform:translate(-50%,-50%) scale(.8)}
 #pc-controls{position:fixed;top:14px;left:14px;display:flex;gap:8px;flex-wrap:wrap;pointer-events:auto}
@@ -133,6 +133,18 @@ const renderer=new THREE.WebGLRenderer({antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
 document.body.appendChild(renderer.domElement);
 const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(50,1,.1,50);
+// Botão 3D discreto de menu, posicionado no canto inferior direito do mundo e visível em qualquer cenário.
+const gazeMenu3D=new THREE.Group();
+const gazeMenuBase=new THREE.Mesh(new THREE.BoxGeometry(.62,.25,.09),new THREE.MeshStandardMaterial({color:0x10283a,metalness:.45,roughness:.35,emissive:0x063447,emissiveIntensity:.55}));
+gazeMenu3D.add(gazeMenuBase);
+const gazeMenuFace=new THREE.Mesh(new THREE.PlaneGeometry(.56,.19),new THREE.MeshBasicMaterial({color:0x8deaff}));
+gazeMenuFace.position.z=.051;gazeMenu3D.add(gazeMenuFace);
+const gazeMenuCanvas=document.createElement('canvas');gazeMenuCanvas.width=256;gazeMenuCanvas.height=96;
+const gazeMenuCtx=gazeMenuCanvas.getContext('2d');gazeMenuCtx.clearRect(0,0,256,96);gazeMenuCtx.fillStyle='#10283a';gazeMenuCtx.fillRect(0,0,256,96);gazeMenuCtx.fillStyle='#b9f4ff';gazeMenuCtx.font='bold 42px system-ui';gazeMenuCtx.textAlign='center';gazeMenuCtx.textBaseline='middle';gazeMenuCtx.fillText('MENU',128,48);
+const gazeMenuTexture=new THREE.CanvasTexture(gazeMenuCanvas);
+gazeMenuFace.material.map=gazeMenuTexture;gazeMenuFace.material.color.set(0xffffff);
+gazeMenu3D.position.set(2.8,-2.05,-2.2);gazeMenu3D.lookAt(0,0,6);gazeMenu3D.visible=false;scene.add(gazeMenu3D);
+const gazeRaycaster=new THREE.Raycaster();
 const DARK=new THREE.Color(0x0b0f1a),BLUE=new THREE.Color(0x0a3a8a),CZ=6,HZ=2,EYE=.07;
 scene.background=DARK.clone();
 scene.add(new THREE.AmbientLight(0xffffff,.7));
@@ -467,18 +479,24 @@ const gyroEuler=new THREE.Euler(),gyroQ=new THREE.Quaternion(),gyroQ1=new THREE.
 let gazeBaseBeta=null,gazeBaseGamma=null;
 function processGaze(){
   if(!gazeEnabled)return;
-  const el=document.elementFromPoint(gazeX,gazeY);
-  const target=el?.closest('button,select,input,[role="button"]');
-  const usable=target&&!target.disabled&&target.offsetParent!==null&&!target.closest('#gaze-cursor');
-  if(!usable){gazeTarget=null;gazeSince=0;$('gaze-cursor').classList.remove('active');$('gaze-status').textContent='Aponte para um botão ou controle.';return;}
+  // O ponto fica travado no centro; a cabeça/celular direciona o raio até os alvos 3D ou controles.
+  cam.updateMatrixWorld();
+  gazeRaycaster.setFromCamera(new THREE.Vector2(0,0),cam);
+  const hit3D=gazeMenu3D.visible&&gazeRaycaster.intersectObject(gazeMenuBase,false).length>0;
+  const el=document.elementFromPoint(innerWidth/2,innerHeight/2);
+  const domTarget=el?.closest('button,select,input,[role="button"]');
+  const usableDom=domTarget&&!domTarget.disabled&&domTarget.offsetParent!==null&&!domTarget.closest('#gaze-cursor');
+  const target=hit3D?'3d-menu':(usableDom?domTarget:null);
+  if(!target){gazeTarget=null;gazeSince=0;$('gaze-cursor').classList.remove('active');$('gaze-status').textContent='Mire no botão 3D ou em um controle.';return;}
   if(target!==gazeTarget){gazeTarget=target;gazeSince=performance.now();}
   const elapsed=performance.now()-gazeSince,progress=Math.min(1,elapsed/900);
   $('gaze-cursor').classList.toggle('active',progress>0);
   $('gaze-cursor').querySelector('.gaze-progress').style.transform='rotate('+(progress*360-90)+'deg)';
-  $('gaze-status').textContent='Selecionando: '+(target.textContent.trim()||target.getAttribute('aria-label')||'controle')+' — '+Math.ceil((900-elapsed)/100)/10+' s';
+  $('gaze-status').textContent='Selecionando: '+(target==='3d-menu'?'MENU':(target.textContent.trim()||'controle'))+' — '+Math.ceil((900-elapsed)/100)/10+' s';
   if(elapsed>=900&&performance.now()-gazeLastClick>650){
-    gazeLastClick=performance.now();target.click();gazeTarget=null;gazeSince=0;
-    $('gaze-status').textContent='Selecionado.';
+    gazeLastClick=performance.now();
+    if(target==='3d-menu')toggleControls();else target.click();
+    gazeTarget=null;gazeSince=0;$('gaze-status').textContent='Selecionado.';
   }
 }
 function onDeviceOrientation(e){
@@ -488,16 +506,15 @@ function onDeviceOrientation(e){
     const orient=(screen.orientation&&screen.orientation.angle||window.orientation||0);
     let dx=e.gamma-gazeBaseGamma,dy=e.beta-gazeBaseBeta;
     if(orient===90){const q=dx;dx=dy;dy=-q;}else if(orient===270||orient===-90){const q=dx;dx=-dy;dy=q;}
-    gazeX=Math.max(22,Math.min(innerWidth-22,innerWidth/2+dx*13));
-    gazeY=Math.max(22,Math.min(innerHeight-22,innerHeight/2+dy*13));
-    $('gaze-cursor').style.left=gazeX+'px';$('gaze-cursor').style.top=gazeY+'px';
-    processGaze();
+    // O cursor permanece centralizado; a orientação da câmera move o cenário sob ele.
+    gazeX=innerWidth/2;gazeY=innerHeight/2;
   }
   const orient=(screen.orientation&&screen.orientation.angle||window.orientation||0)*Math.PI/180;
   gyroEuler.set(e.beta*Math.PI/180,e.alpha*Math.PI/180,-e.gamma*Math.PI/180,'YXZ');
   gyroQ.setFromEuler(gyroEuler);gyroQ.multiply(gyroQ1);
   gyroQ0.setFromAxisAngle(new THREE.Vector3(0,0,1),-orient);gyroQ.multiply(gyroQ0);
   cam.quaternion.copy(gyroQ);
+  if(gazeEnabled)processGaze();
 }
 async function enableGyro(){
   if(!('DeviceOrientationEvent' in window))throw new Error('Este aparelho não oferece sensor de orientação pelo navegador.');
@@ -739,7 +756,7 @@ $('gaze-toggle').addEventListener('click',async()=>{
     gazeEnabled=!gazeEnabled;gazeTarget=null;gazeSince=0;gazeBaseBeta=null;gazeBaseGamma=null;
     $('gaze-toggle').textContent=gazeEnabled?'Desativar controle pelo olhar':'Ativar controle pelo olhar';
     $('gaze-cursor').style.display=gazeEnabled?'block':'none';
-    $('gaze-anchor').classList.toggle('visible',gazeEnabled);
+    $('gaze-anchor').classList.remove('visible');gazeMenu3D.visible=gazeEnabled;
     $('gaze-cursor').style.left='50%';$('gaze-cursor').style.top='50%';gazeX=innerWidth/2;gazeY=innerHeight/2;
     $('gaze-status').textContent=gazeEnabled?'Mova o celular para apontar. Mantenha sobre um botão por 0,9 s.':'Controle pelo olhar desligado.';
   }catch(e){$('gaze-status').textContent=e.message;}
@@ -757,7 +774,7 @@ $('fist-sensitivity').addEventListener('input',e=>{
   $('fist-value').textContent=fistSensitivity<1.10?'alta':fistSensitivity>1.22?'baixa':'média';
 });
 function stopExperience(){
-  tracking=false;window.removeEventListener('deviceorientation',onDeviceOrientation,true);gyroEnabled=false;gazeEnabled=false;gazeTarget=null;$('gaze-cursor').style.display='none';$('gaze-anchor').classList.remove('visible');$('gaze-toggle').textContent='Ativar controle pelo olhar';cam.quaternion.identity();
+  tracking=false;window.removeEventListener('deviceorientation',onDeviceOrientation,true);gyroEnabled=false;gazeEnabled=false;gazeTarget=null;$('gaze-cursor').style.display='none';$('gaze-anchor').classList.remove('visible');gazeMenu3D.visible=false;$('gaze-toggle').textContent='Ativar controle pelo olhar';cam.quaternion.identity();
   if(stream){stream.getTracks().forEach(track=>track.stop());stream=null;streamFace='';}
   video.pause();video.srcObject=null;bg.visible=false;$('youtube-frame').src='';$('youtube-screen').style.display='none';
   $('start').style.display='flex';
@@ -790,7 +807,7 @@ async function start(vr){
         $('gaze-toggle').textContent='Desativar controle pelo olhar';
         $('gaze-cursor').style.display='block';
         $('gaze-cursor').style.left='50%';$('gaze-cursor').style.top='50%';
-        $('gaze-anchor').classList.add('visible');
+        $('gaze-anchor').classList.remove('visible');gazeMenu3D.visible=true;
         gazeX=innerWidth/2;gazeY=innerHeight/2;
         $('gaze-status').textContent='Controle pelo olhar ativo por padrão. Mova o celular e mantenha o cursor sobre um botão por 0,9 s.';
       }catch(gyroError){
