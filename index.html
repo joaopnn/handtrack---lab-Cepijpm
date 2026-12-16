@@ -378,7 +378,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{
     <div class="control-row"><b>🔬 Escolher objeto</b>
       <select id="object-select" style="width:100%;margin-top:7px;background:#14243b;color:#e8f1ff;border:1px solid #315477">
         <option value="core">Modelo original</option><option value="heart">Coração humano</option>
-        <option value="obr">Robô de competição OBR</option><option value="rover">Rover explorador</option><option value="ev3">LEGO MINDSTORMS EV3</option>
+        <option value="obr">Robô de competição OBR</option><option value="rover">Rover explorador</option><option value="ev3">LEGO MINDSTORMS EV3</option><option value="dog">Robô Dog</option>
       </select><small id="object-info">Modelo modular para explorar em 3D.</small>
       <div id="ev3-photo-gallery" style="display:none">
         <button type="button" class="alt" style="width:100%;margin:8px 0" onclick="openEv3RealModel()">Abrir modelo 3D real do robô EV3</button>
@@ -749,9 +749,9 @@ function loadYoutube(){
 /* modelo: peças sólidas + arestas (aparecem no blueprint) */
 const model=new THREE.Group();scene.add(model);
 const baseModel=new THREE.Group();model.add(baseModel);
-const heartModel=new THREE.Group(),obrModel=new THREE.Group(),roverModel=new THREE.Group(),ev3Model=new THREE.Group();
-model.add(heartModel,obrModel,roverModel,ev3Model);
-heartModel.visible=obrModel.visible=roverModel.visible=ev3Model.visible=false;
+const heartModel=new THREE.Group(),obrModel=new THREE.Group(),roverModel=new THREE.Group(),ev3Model=new THREE.Group(),dogModel=new THREE.Group();
+model.add(heartModel,obrModel,roverModel,ev3Model,dogModel);
+heartModel.visible=obrModel.visible=roverModel.visible=ev3Model.visible=dogModel.visible=false;
 const parts=[];
 function part(geo,color,pos,dir,rot){
   const m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color,metalness:.3,roughness:.5,transparent:true}));
@@ -931,16 +931,51 @@ const objectInfo={
   heart:'Modelo anatômico didático simplificado; não representa todos os detalhes do órgão real.',
   obr:'Robô conceitual de competição: chassi, rodas, sensores, torre e pá frontal. Não é uma réplica oficial de um campeão.',
   rover:'Veículo explorador com seis rodas, cabine, painel e antena.',
-  ev3:'LEGO MINDSTORMS EV3: bloco programável, motores grande e médio, sensores ultrassônico, de cor, toque, giroscópio e infravermelho, beacon remoto e temperatura.'
+  ev3:'LEGO MINDSTORMS EV3: bloco programável, motores grande e médio, sensores ultrassônico, de cor, toque, giroscópio e infravermelho, beacon remoto e temperatura.',
+  dog:'Robô Dog extraído do projeto Robótica AR, com módulo central.'
 };
 let activeObject='core',autoRotate=false,wireMode=false;
 function chooseObject(id){
   activeObject=id;baseModel.visible=id==='core';heartModel.visible=id==='heart';
-  obrModel.visible=id==='obr';roverModel.visible=id==='rover';ev3Model.visible=id==='ev3';
+  obrModel.visible=id==='obr';roverModel.visible=id==='rover';ev3Model.visible=id==='ev3';dogModel.visible=id==='dog';
   bp=false;sel=null;grab=false;resetModel();
+  if(id==='dog')loadDogModel();
   $('object-info').textContent=objectInfo[id]||'';
   const gallery=$('ev3-photo-gallery');if(gallery)gallery.style.display=id==='ev3'?'block':'none';
-  hud('objeto: '+({core:'modelo original',heart:'coração humano',obr:'robô OBR',rover:'rover',ev3:'LEGO MINDSTORMS EV3'}[id]));
+  hud('objeto: '+({core:'modelo original',heart:'coração humano',obr:'robô OBR',rover:'rover',ev3:'LEGO MINDSTORMS EV3',dog:'Robô Dog'}[id]));
+}
+let dogLoaded=false,dogLoading=false;
+async function loadDogModel(){
+  if(dogLoaded||dogLoading)return;
+  dogLoading=true;
+  $('object-info').textContent='Carregando o Robô Dog…';
+  try{
+    const module=await import('https://esm.sh/three@0.128.0/examples/jsm/loaders/GLTFLoader.js?bundle');
+    const loader=new module.GLTFLoader();
+    const gltf=await loader.loadAsync('https://raw.githubusercontent.com/joaopnn/handtrack---lab-Cepijpm/main/robo_dog_com_central.glb');
+    const root=gltf.scene;
+    root.updateMatrixWorld(true);
+    const bounds=new THREE.Box3().setFromObject(root);
+    const size=bounds.getSize(new THREE.Vector3());
+    const center=bounds.getCenter(new THREE.Vector3());
+    const maxDim=Math.max(size.x,size.y,size.z);
+    if(!Number.isFinite(maxDim)||maxDim<=0)throw new Error('O arquivo 3D não contém dimensões válidas.');
+    root.position.sub(center);
+    root.scale.setScalar(3.2/maxDim);
+    dogModel.add(root);
+    root.traverse(obj=>{
+      if(!obj.isMesh||!obj.geometry)return;
+      const edge=new THREE.LineSegments(new THREE.EdgesGeometry(obj.geometry,18),new THREE.LineBasicMaterial({color:0x9fe8ff,transparent:true,opacity:0,depthTest:true}));
+      obj.add(edge);edge.userData.blueprint=true;blueprintMaterials.push(edge.material);
+    });
+    dogLoaded=true;
+    $('object-info').textContent=objectInfo.dog+' Modelo carregado.';
+    hud('objeto: Robô Dog');
+  }catch(error){
+    console.error('Falha ao carregar o Robô Dog:',error);
+    $('object-info').textContent='Não foi possível carregar o Robô Dog: '+(error.message||error);
+    hud('falha ao carregar Robô Dog');
+  }finally{dogLoading=false;}
 }
 function openEv3RealModel(){
   const viewer=$('ev3-real-viewer'),frame=$('ev3-real-iframe');
@@ -1061,7 +1096,7 @@ async function loadEv3LDrawModel(){
 /* Blueprint universal: contornos técnicos para cada peça de cada modelo. */
 const blueprintLines=new THREE.Group();model.add(blueprintLines);
 const blueprintMaterials=[],explodedParts=[];
-[baseModel,heartModel,obrModel,roverModel,ev3Model].forEach(group=>{
+[baseModel,heartModel,obrModel,roverModel,ev3Model,dogModel].forEach(group=>{
   let meshIndex=0;
   group.traverse(obj=>{
     if(!obj.isMesh||!obj.geometry)return;
@@ -1503,7 +1538,7 @@ $('gaze-toggle').addEventListener('click',async()=>{
 });
 $('wire-mode').addEventListener('click',()=>{
   wireMode=!wireMode;
-  [heartModel,obrModel,roverModel,baseModel].forEach(g=>g.traverse(o=>{
+  [heartModel,obrModel,roverModel,baseModel,dogModel].forEach(g=>g.traverse(o=>{
     if(o.isMesh&&o.material)o.material.wireframe=wireMode;
   }));
   $('wire-mode').textContent=wireMode?'Desativar visão técnica':'Alternar visão técnica';
