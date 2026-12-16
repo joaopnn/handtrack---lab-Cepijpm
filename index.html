@@ -1468,16 +1468,23 @@ hands.onResults(r=>{
       status=L.length?'faça pinça para girar ou mostre as duas mãos para o Blueprint':'mostre uma ou duas mãos';
     }
     pinchPt=null;grab=false;hist=[];
-  }else if(pinching){                 // VR: pinça gira somente o modelo inteiro
+  }else if(pinching){                 // VR: pinça arrasta peças do Dog no Blueprint
     sel=null;grab=false;
     const smooth=pinchPt?{x:pinchPt.x+(pinching.x-pinchPt.x)*.72,y:pinchPt.y+(pinching.y-pinchPt.y)*.72}:pinching;
-    if(pinchPt){
-      const dx=smooth.x-pinchPt.x,dy=smooth.y-pinchPt.y;
-      ry+=dx*5.8;rx+=dy*5.8;
-      vx=dy*5.8*.14;vy=dx*5.8*.14;
+    if(activeObject==='dog'&&bp){
+      if(!dogDrag)beginDogDrag(smooth);
+      if(dogDrag){moveDogDrag(smooth);pinchPt=null;vx=vy=0;status='peça presa: mova a mão para reposicionar';}
+      else{
+        if(pinchPt){const dx=smooth.x-pinchPt.x,dy=smooth.y-pinchPt.y;ry+=dx*5.8;rx+=dy*5.8;}
+        pinchPt=smooth;status='aponte para uma peça e faça pinça para puxar';
+      }
+    }else{
+      if(pinchPt){const dx=smooth.x-pinchPt.x,dy=smooth.y-pinchPt.y;ry+=dx*5.8;rx+=dy*5.8;vx=dy*5.8*.14;vy=dx*5.8*.14;}
+      pinchPt=smooth;status='girando modelo';
     }
-    pinchPt=smooth;hist=[];status='girando modelo';
+    hist=[];
   }else{
+    if(dogDrag)endDogDrag();
     pinchPt=null;grab=false;
     if(L.length===2){
       status='faça duas arminhas para alternar o blueprint';
@@ -1502,7 +1509,7 @@ function frame(){
     p.material.emissive.set(on?0x8a6a00:0);p.scale.setScalar(p.scale.x+((on?1.5:1)-p.scale.x)*.15);
   });
   // No blueprint, os componentes dos modelos adicionais se afastam para revelar a montagem.
-  explodedParts.forEach(({mesh,base,dir})=>{
+  explodedParts.forEach(({mesh,base,dir,dog})=>{
     if(dog&&dogDrag&&dogDrag.mesh===mesh)return;
     mesh.position.copy(base);
     const record=dog?mesh.userData.dogExplodedRecord:null;
