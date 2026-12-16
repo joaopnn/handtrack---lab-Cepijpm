@@ -524,7 +524,8 @@ let gazePage='home';
 const gazePages={
   home:['OBJETOS','CENARIOS','FERRAMENTAS','MAIS CONTROLES','FECHAR MENU'],
   more:['GESTOS E SENSIBILIDADE','TELAO YOUTUBE','VOLTAR','CENTRALIZAR','BLUEPRINT'],
-  objects:['MODELO ORIGINAL','CORACAO HUMANO','ROBO OBR','LEGO EV3','VOLTAR'],
+  objects:['MODELO ORIGINAL','CORACAO HUMANO','ROBO OBR','LEGO EV3','MAIS MODELOS'],
+  objectsMore:['ROBO DOG','VOLTAR','VOLTAR AO INICIO','',''],
   scenarios:['LABORATORIO','JARDIM CEREJEIRAS','CASA + TELAO','REALIDADE MISTA','VOLTAR'],
   tools:['GIRO AUTOMATICO','VISAO TECNICA','RECALIBRAR OLHAR','VOLTAR','FECHAR MENU'],
   gestures:['DIMINUIR SENSIBILIDADE','AUMENTAR SENSIBILIDADE','CENTRALIZAR','BLUEPRINT','VOLTAR'],
@@ -558,7 +559,11 @@ function runGazePanelAction(index){
     if(index===4)toggleBlueprint();
   }else if(gazePage==='objects'){
     if(index<4){chooseObject(objects[index]);gazeSetSelect('object-select',objects[index]);}
-    else setGazePanelPage('home');
+    else setGazePanelPage('objectsMore');
+  }else if(gazePage==='objectsMore'){
+    if(index===0){chooseObject('dog');gazeSetSelect('object-select','dog');}
+    if(index===1)setGazePanelPage('objects');
+    if(index===2)setGazePanelPage('home');
   }else if(gazePage==='scenarios'){
     if(index<4){chooseScenario(scenarios[index]);gazeSetSelect('scenario-select',scenarios[index]);}
     else setGazePanelPage('home');
