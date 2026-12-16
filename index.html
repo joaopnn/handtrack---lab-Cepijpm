@@ -984,7 +984,7 @@ async function loadDogModel(){
       dir.normalize();
       const readableName=(obj.name||'').trim();
       obj.userData.name=readableName||('Peça '+String(dogPartIndex+1).padStart(2,'0'));
-      explodedParts.push({mesh:obj,base,dir,dog:true});
+      explodedParts.push({mesh:obj,base,dir,dog:true,offset:new THREE.Vector3()});
       dogPickableMeshes.push(obj);
       dogPartIndex++;
     });
@@ -1288,6 +1288,8 @@ function moveDogDrag(pt){
   if(!dogDrag)return;dogScreenRay(pt);
   if(!dogRaycaster.ray.intersectPlane(dogDrag.plane,dogDragHit))return;
   dogDrag.mesh.position.copy(dogDrag.mesh.parent.worldToLocal(dogDragHit.clone()));
+  const record=explodedParts.find(item=>item.mesh===dogDrag.mesh);
+  if(record)record.offset.copy(dogDrag.mesh.position).sub(record.base).addScaledVector(record.dir,-t*1.8);
 }
 function endDogDrag(){dogDrag=null;sel=null;}
 function pick(pt){                    // peça mais perto do ponto da pinça
@@ -1501,7 +1503,10 @@ function frame(){
   // No blueprint, os componentes dos modelos adicionais se afastam para revelar a montagem.
   explodedParts.forEach(({mesh,base,dir})=>{
     if(dog&&dogDrag&&dogDrag.mesh===mesh)return;
-    mesh.position.copy(base).addScaledVector(dir,t*(dog?1.8:.72));
+    mesh.position.copy(base);
+    const record=dog?explodedParts.find(item=>item.mesh===mesh):null;
+    if(record&&record.offset)mesh.position.add(record.offset);
+    mesh.position.addScaledVector(dir,t*(dog?1.8:.72));
   });
   grid.material.opacity=t*.7;cage.material.opacity=t*.8;axes.material.opacity=t*.9;
   blueprintMaterials.forEach(mat=>{mat.opacity=t*.95;});
@@ -1567,7 +1572,7 @@ async function askCam(){
 }
 function toggleControls(){const open=!gazePanel3D.visible;gazePanel3D.visible=open;$('controls-panel').classList.toggle('open',open);if(open)setGazePanelPage('home');}
 function toggleBlueprint(){bp=!bp;hist=[];if(!bp)endDogDrag();}
-function resetModel(){rx=.4;ry=.6;vx=vy=0;sel=null;pcDragPt=null;pcDragSmooth=null;pcBlueprintBaseDistance=null;pcBlueprintMaxDistance=0;pcBlueprintSpread=false;model.scale.setScalar(1);parts.forEach(p=>p.scale.setScalar(1));explodedParts.forEach(({mesh,base})=>mesh.position.copy(base));endDogDrag();}
+function resetModel(){rx=.4;ry=.6;vx=vy=0;sel=null;pcDragPt=null;pcDragSmooth=null;pcBlueprintBaseDistance=null;pcBlueprintMaxDistance=0;pcBlueprintSpread=false;model.scale.setScalar(1);parts.forEach(p=>p.scale.setScalar(1));explodedParts.forEach(item=>{item.mesh.position.copy(item.base);if(item.offset)item.offset.set(0,0,0);});endDogDrag();}
 $('object-select').addEventListener('change',e=>chooseObject(e.target.value));
 $('scenario-select').addEventListener('change',e=>chooseScenario(e.target.value));
 $('youtube-load').addEventListener('click',loadYoutube);
