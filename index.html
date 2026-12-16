@@ -984,7 +984,8 @@ async function loadDogModel(){
       dir.normalize();
       const readableName=(obj.name||'').trim();
       obj.userData.name=readableName||('Peça '+String(dogPartIndex+1).padStart(2,'0'));
-      explodedParts.push({mesh:obj,base,dir});
+      explodedParts.push({mesh:obj,base,dir,dog:true});
+      dogPickableMeshes.push(obj);
       dogPartIndex++;
     });
     dogLoaded=true;
@@ -1115,6 +1116,11 @@ async function loadEv3LDrawModel(){
 /* Blueprint universal: contornos técnicos para cada peça de cada modelo. */
 const blueprintLines=new THREE.Group();model.add(blueprintLines);
 const blueprintMaterials=[],explodedParts=[];
+const dogPickableMeshes=[];
+let dogDrag=null;
+const dogRaycaster=new THREE.Raycaster();
+const dogDragPlane=new THREE.Plane();
+const dogDragHit=new THREE.Vector3();
 [baseModel,heartModel,obrModel,roverModel,ev3Model,dogModel].forEach(group=>{
   let meshIndex=0;
   group.traverse(obj=>{
@@ -1255,6 +1261,35 @@ let pcSmoothX=pcCursorX,pcSmoothY=pcCursorY;
 let pcDragPt=null,pcDragSmooth=null,pcBpCooldown=0,gunWasActive=false,fistWasActive=false,fistSince=0;
 let pcBlueprintBaseDistance=null,pcBlueprintMaxDistance=0,pcBlueprintSpread=false,pcBlueprintCooldown=0;
 let fistSensitivity=1.12;
+function dogScreenRay(pt){
+  const asp=VR?(innerWidth/2)/innerHeight:innerWidth/innerHeight;
+  cam.aspect=asp;cam.updateProjectionMatrix();
+  if(!VR)cam.position.set(0,0,CZ);
+  cam.updateMatrixWorld();
+  dogRaycaster.setFromCamera(new THREE.Vector2(pt.x*2-1,1-pt.y*2),cam);
+}
+function beginDogDrag(pt){
+  if(activeObject!=='dog'||!bp)return false;
+  dogScreenRay(pt);let best=null,bestDistance=.13;
+  for(const mesh of dogPickableMeshes){
+    if(!mesh.visible)continue;
+    const world=mesh.getWorldPosition(new THREE.Vector3()).project(cam);
+    if(world.z< -1||world.z>1)continue;
+    const distance=Math.hypot((world.x+1)/2-pt.x,(1-world.y)/2-pt.y);
+    if(distance<bestDistance){bestDistance=distance;best=mesh;}
+  }
+  if(!best)return false;
+  const worldPos=best.getWorldPosition(new THREE.Vector3());
+  const normal=new THREE.Vector3(0,0,1).applyQuaternion(cam.quaternion).normalize();
+  dogDragPlane.setFromNormalAndCoplanarPoint(normal,worldPos);
+  dogDrag={mesh:best,plane:dogDragPlane.clone()};sel=best;return true;
+}
+function moveDogDrag(pt){
+  if(!dogDrag)return;dogScreenRay(pt);
+  if(!dogRaycaster.ray.intersectPlane(dogDrag.plane,dogDragHit))return;
+  dogDrag.mesh.position.copy(dogDrag.mesh.parent.worldToLocal(dogDragHit.clone()));
+}
+function endDogDrag(){dogDrag=null;sel=null;}
 function pick(pt){                    // peça mais perto do ponto da pinça
   const asp=VR?(innerWidth/2)/innerHeight:innerWidth/innerHeight;
   cam.aspect=asp;cam.updateProjectionMatrix();cam.position.set(0,0,CZ);cam.updateMatrixWorld();
@@ -1465,7 +1500,8 @@ function frame(){
   });
   // No blueprint, os componentes dos modelos adicionais se afastam para revelar a montagem.
   explodedParts.forEach(({mesh,base,dir})=>{
-    mesh.position.copy(base).addScaledVector(dir,t*.72);
+    if(dog&&dogDrag&&dogDrag.mesh===mesh)return;
+    mesh.position.copy(base).addScaledVector(dir,t*(dog?1.8:.72));
   });
   grid.material.opacity=t*.7;cage.material.opacity=t*.8;axes.material.opacity=t*.9;
   blueprintMaterials.forEach(mat=>{mat.opacity=t*.95;});
@@ -1530,8 +1566,8 @@ async function askCam(){
   }catch(e){s.textContent=camMsg(e);}
 }
 function toggleControls(){const open=!gazePanel3D.visible;gazePanel3D.visible=open;$('controls-panel').classList.toggle('open',open);if(open)setGazePanelPage('home');}
-function toggleBlueprint(){bp=!bp;hist=[];}
-function resetModel(){rx=.4;ry=.6;vx=vy=0;sel=null;pcDragPt=null;pcDragSmooth=null;pcBlueprintBaseDistance=null;pcBlueprintMaxDistance=0;pcBlueprintSpread=false;model.scale.setScalar(1);parts.forEach(p=>p.scale.setScalar(1));explodedParts.forEach(({mesh,base})=>mesh.position.copy(base));}
+function toggleBlueprint(){bp=!bp;hist=[];if(!bp)endDogDrag();}
+function resetModel(){rx=.4;ry=.6;vx=vy=0;sel=null;pcDragPt=null;pcDragSmooth=null;pcBlueprintBaseDistance=null;pcBlueprintMaxDistance=0;pcBlueprintSpread=false;model.scale.setScalar(1);parts.forEach(p=>p.scale.setScalar(1));explodedParts.forEach(({mesh,base})=>mesh.position.copy(base));endDogDrag();}
 $('object-select').addEventListener('change',e=>chooseObject(e.target.value));
 $('scenario-select').addEventListener('change',e=>chooseScenario(e.target.value));
 $('youtube-load').addEventListener('click',loadYoutube);
