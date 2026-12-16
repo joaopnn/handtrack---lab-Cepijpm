@@ -964,13 +964,31 @@ async function loadDogModel(){
     root.scale.setScalar(fitScale);
     root.position.copy(center).multiplyScalar(-fitScale);
     dogModel.add(root);
+    root.updateMatrixWorld(true);
+    let dogPartIndex=0;
     root.traverse(obj=>{
       if(!obj.isMesh||!obj.geometry)return;
       const edge=new THREE.LineSegments(new THREE.EdgesGeometry(obj.geometry,18),new THREE.LineBasicMaterial({color:0x9fe8ff,transparent:true,opacity:0,depthTest:true}));
       obj.add(edge);edge.userData.blueprint=true;blueprintMaterials.push(edge.material);
+
+      // Registra cada malha como uma peça independente do blueprint.
+      // A posição-base é preservada; ao abrir o blueprint, as peças se afastam.
+      const base=obj.position.clone();
+      const worldCenter=new THREE.Box3().setFromObject(obj).getCenter(new THREE.Vector3());
+      const localCenter=obj.parent?obj.parent.worldToLocal(worldCenter.clone()):worldCenter;
+      const dir=localCenter.clone();
+      if(dir.length()<.18){
+        const angle=dogPartIndex*2.399963;
+        dir.set(Math.cos(angle),.35+((dogPartIndex%3)*.25),Math.sin(angle));
+      }
+      dir.normalize();
+      const readableName=(obj.name||'').trim();
+      obj.userData.name=readableName||('Peça '+String(dogPartIndex+1).padStart(2,'0'));
+      explodedParts.push({mesh:obj,base,dir});
+      dogPartIndex++;
     });
     dogLoaded=true;
-    $('object-info').textContent=objectInfo.dog+' Modelo carregado.';
+    $('object-info').textContent=objectInfo.dog+' '+dogPartIndex+' peças separáveis carregadas.';
     hud('objeto: Robô Dog');
   }catch(error){
     console.error('Falha ao carregar o Robô Dog:',error);
