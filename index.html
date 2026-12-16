@@ -975,26 +975,26 @@ async function loadDogModel(){
       const names=[];
       let node=obj;
       while(node&&node!==root){if(node.name)names.push(node.name);node=node.parent;}
-      const sourceName=names.reverse().join(' ').replace(/\\s+/g,' ').trim()||'Peça';
+      const sourceName=names.reverse().join(' ').replace(/\s+/g,' ').trim()||'Peça';
       sourceMeshes.push({mesh:obj,sourceName});
     });
     const componentGroups=new Map();
     const normalizePartName=name=>name
-      .replace(/[._ -]\\d+$/,'')
-      .replace(/\\s+/g,' ')
+      .replace(/[._ -]\d+$/,'')
+      .replace(/\s+/g,' ')
       .trim()
       .toLowerCase();
     sourceMeshes.forEach(({mesh,sourceName})=>{
       const n=sourceName.toLowerCase();
       let key;
       if(/sensor|ultrasonic|ultrassom|infrared|proximity|distance|camera|touch/.test(n))key='sensores';
-      else if(/central|controller|controladora|arduino|raspberry|esp32|\\bcpu\\b|placa/.test(n))key='central';
+      else if(/central|controller|controladora|arduino|raspberry|esp32|\bcpu\b|placa/.test(n))key='central';
       else if(/motor|servo|stepper|actuator|atuador/.test(n))key='motores';
       else key='peça:'+normalizePartName(sourceName);
       let component=componentGroups.get(key);
       if(!component){
         component=new THREE.Group();
-        component.name=key==='sensores'?'Sensores':key==='central'?'Central eletrônica':key==='motores'?'Motores':sourceName.replace(/[._ -]\\d+$/,'').trim();
+        component.name=key==='sensores'?'Sensores':key==='central'?'Central eletrônica':key==='motores'?'Motores':sourceName.replace(/[._ -]\d+$/,'').trim();
         root.add(component);
         componentGroups.set(key,component);
       }
