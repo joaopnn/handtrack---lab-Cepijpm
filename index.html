@@ -984,7 +984,8 @@ async function loadDogModel(){
       dir.normalize();
       const readableName=(obj.name||'').trim();
       obj.userData.name=readableName||('Peça '+String(dogPartIndex+1).padStart(2,'0'));
-      explodedParts.push({mesh:obj,base,dir,dog:true,offset:new THREE.Vector3()});
+      const dogRecord={mesh:obj,base,dir,dog:true,offset:new THREE.Vector3()};
+      explodedParts.push(dogRecord);obj.userData.dogExplodedRecord=dogRecord;
       dogPickableMeshes.push(obj);
       dogPartIndex++;
     });
@@ -1288,7 +1289,7 @@ function moveDogDrag(pt){
   if(!dogDrag)return;dogScreenRay(pt);
   if(!dogRaycaster.ray.intersectPlane(dogDrag.plane,dogDragHit))return;
   dogDrag.mesh.position.copy(dogDrag.mesh.parent.worldToLocal(dogDragHit.clone()));
-  const record=explodedParts.find(item=>item.mesh===dogDrag.mesh);
+  const record=dogDrag.mesh.userData.dogExplodedRecord;
   if(record)record.offset.copy(dogDrag.mesh.position).sub(record.base).addScaledVector(record.dir,-t*1.8);
 }
 function endDogDrag(){dogDrag=null;sel=null;}
@@ -1504,7 +1505,7 @@ function frame(){
   explodedParts.forEach(({mesh,base,dir})=>{
     if(dog&&dogDrag&&dogDrag.mesh===mesh)return;
     mesh.position.copy(base);
-    const record=dog?explodedParts.find(item=>item.mesh===mesh):null;
+    const record=dog?mesh.userData.dogExplodedRecord:null;
     if(record&&record.offset)mesh.position.add(record.offset);
     mesh.position.addScaledVector(dir,t*(dog?1.8:.72));
   });
