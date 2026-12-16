@@ -1271,24 +1271,19 @@ function dogScreenRay(pt){
 }
 function beginDogDrag(pt){
   if(activeObject!=='dog'||!bp)return false;
-  dogScreenRay(pt);let best=null,bestDistance=.13;
-  for(const mesh of dogPickableMeshes){
-    if(!mesh.visible)continue;
-    const world=mesh.getWorldPosition(new THREE.Vector3()).project(cam);
-    if(world.z< -1||world.z>1)continue;
-    const distance=Math.hypot((world.x+1)/2-pt.x,(1-world.y)/2-pt.y);
-    if(distance<bestDistance){bestDistance=distance;best=mesh;}
-  }
-  if(!best)return false;
-  const worldPos=best.getWorldPosition(new THREE.Vector3());
+  dogScreenRay(pt);
+  const hit=dogRaycaster.intersectObjects(dogPickableMeshes,false)[0];
+  if(!hit)return false;
+  const best=hit.object,worldPos=hit.point.clone();
   const normal=new THREE.Vector3(0,0,1).applyQuaternion(cam.quaternion).normalize();
   dogDragPlane.setFromNormalAndCoplanarPoint(normal,worldPos);
-  dogDrag={mesh:best,plane:dogDragPlane.clone()};sel=best;return true;
+  dogDrag={mesh:best,plane:dogDragPlane.clone(),offset:best.getWorldPosition(new THREE.Vector3()).sub(worldPos)};
+  sel=best;return true;
 }
 function moveDogDrag(pt){
   if(!dogDrag)return;dogScreenRay(pt);
   if(!dogRaycaster.ray.intersectPlane(dogDrag.plane,dogDragHit))return;
-  dogDrag.mesh.position.copy(dogDrag.mesh.parent.worldToLocal(dogDragHit.clone()));
+  dogDrag.mesh.position.copy(dogDrag.mesh.parent.worldToLocal(dogDragHit.clone().add(dogDrag.offset)));
   const record=dogDrag.mesh.userData.dogExplodedRecord;
   if(record)record.offset.copy(dogDrag.mesh.position).sub(record.base).addScaledVector(record.dir,-t*1.8);
 }
