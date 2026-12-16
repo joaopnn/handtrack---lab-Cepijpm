@@ -960,8 +960,9 @@ async function loadDogModel(){
     const center=bounds.getCenter(new THREE.Vector3());
     const maxDim=Math.max(size.x,size.y,size.z);
     if(!Number.isFinite(maxDim)||maxDim<=0)throw new Error('O arquivo 3D não contém dimensões válidas.');
-    root.position.sub(center);
-    root.scale.setScalar(3.2/maxDim);
+    const fitScale=3.2/maxDim;
+    root.scale.setScalar(fitScale);
+    root.position.copy(center).multiplyScalar(-fitScale);
     dogModel.add(root);
     root.traverse(obj=>{
       if(!obj.isMesh||!obj.geometry)return;
