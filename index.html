@@ -1409,19 +1409,21 @@ hands.onResults(r=>{
         }
       }
       pcDragPt=null;pcDragSmooth=null;pcPinchWas=false;
+      if(dogDrag)endDogDrag();
     }else if(lm&&pinching){
       pcBlueprintBaseDistance=null;pcBlueprintMaxDistance=0;pcBlueprintSpread=false;
-      // A primeira mão pode controlar o giro mesmo quando a outra também aparece na câmera.
       const rawPt={x:sx((lm[4].x+lm[8].x)/2),y:(lm[4].y+lm[8].y)/2};
       const pt=pcDragSmooth?{x:pcDragSmooth.x+(rawPt.x-pcDragSmooth.x)*.72,y:pcDragSmooth.y+(rawPt.y-pcDragSmooth.y)*.72}:rawPt;
       pcDragSmooth=pt;
-      if(pcDragPt){
-        const dx=pt.x-pcDragPt.x,dy=pt.y-pcDragPt.y;
-        ry+=dx*6.2;rx+=dy*6.2;
-        vx=vy=0;
+      if(activeObject==='dog'&&bp){
+        if(!dogDrag)beginDogDrag(pt);
+        if(dogDrag){moveDogDrag(pt);status='peça do Dog: arraste para reposicionar';}
+        else status='aponte para uma peça do Dog e faça pinça';
+      }else{
+        if(pcDragPt){const dx=pt.x-pcDragPt.x,dy=pt.y-pcDragPt.y;ry+=dx*6.2;rx+=dy*6.2;vx=vy=0;}
+        status='pinça e arraste: girando modelo';
       }
       pcDragPt=pt;pcPinchWas=true;
-      status='pinça e arraste: girando modelo';
     }else{
       pcBlueprintBaseDistance=null;pcBlueprintMaxDistance=0;pcBlueprintSpread=false;
       pcDragPt=null;pcDragSmooth=null;pcPinchWas=false;
