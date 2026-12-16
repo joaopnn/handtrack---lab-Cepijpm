@@ -965,20 +965,30 @@ async function loadDogModel(){
     root.position.copy(center).multiplyScalar(-fitScale);
     dogModel.add(root);
     root.updateMatrixWorld(true);
-    // Desenha as arestas em cada malha, mas registra cada conjunto hierárquico
-    // como UMA peça. Assim, arrastar um sensor/motor/conjunto move todos os seus meshes.
+    // O GLB exportou cada objeto original como várias malhas planas
+    // (ex.: "Sensor_0", "Sensor_1"). Reagrupa pelo nome-base antes
+    // de permitir seleção: o componente inteiro passa a ser uma única peça.
+    const sourceMeshes=[];
     root.traverse(obj=>{
       if(!obj.isMesh||!obj.geometry)return;
       const edge=new THREE.LineSegments(new THREE.EdgesGeometry(obj.geometry,18),new THREE.LineBasicMaterial({color:0x9fe8ff,transparent:true,opacity:0,depthTest:true}));
       obj.add(edge);edge.userData.blueprint=true;blueprintMaterials.push(edge.material);
-      dogPickableMeshes.push(obj);
+      sourceMeshes.push(obj);
     });
-    const componentNodes=root.children.filter(node=>{
-      let hasMesh=false;node.traverse(child=>{if(child.isMesh&&child.geometry)hasMesh=true;});
-      return hasMesh;
+    const componentGroups=new Map();
+    sourceMeshes.forEach(mesh=>{
+      const sourceName=(mesh.name||'Peça').replace(/_\\d+$/,'').trim()||'Peça';
+      let group=componentGroups.get(sourceName);
+      if(!group){
+        group=new THREE.Group();group.name=sourceName;root.add(group);componentGroups.set(sourceName,group);
+      }
+      group.add(mesh);
+      mesh.userData.dogAssembly=group;
+      dogPickableMeshes.push(mesh);
     });
     let dogPartIndex=0;
-    componentNodes.forEach(component=>{
+    componentGroups.forEach(component=>{
+      component.updateMatrixWorld(true);
       const base=component.position.clone();
       const worldCenter=new THREE.Box3().setFromObject(component).getCenter(new THREE.Vector3());
       const localCenter=component.parent?component.parent.worldToLocal(worldCenter.clone()):worldCenter;
@@ -988,11 +998,9 @@ async function loadDogModel(){
         dir.set(Math.cos(angle),.35+((dogPartIndex%3)*.25),Math.sin(angle));
       }
       dir.normalize();
-      const readableName=(component.name||'').trim();
-      component.userData.name=readableName||('Conjunto '+String(dogPartIndex+1).padStart(2,'0'));
+      component.userData.name=component.name||('Conjunto '+String(dogPartIndex+1).padStart(2,'0'));
       const dogRecord={mesh:component,base,dir,dog:true,offset:new THREE.Vector3()};
       explodedParts.push(dogRecord);component.userData.dogExplodedRecord=dogRecord;
-      component.traverse(child=>{if(child.isMesh)child.userData.dogAssembly=component;});
       dogPartIndex++;
     });
     dogLoaded=true;
