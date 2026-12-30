@@ -359,6 +359,10 @@ button:focus-visible,select:focus-visible,input:focus-visible{
   #pc-hint{background:rgba(12,22,36,.94)}
 }
 
+/* Lista de objetos: painel próprio com rolagem visível */
+#object-select{scrollbar-width:thin;scrollbar-color:#22d3ee #10243a;overscroll-behavior:contain}
+#object-select option{padding:7px;background:#14243b;color:#e8f1ff}
+#controls-panel{overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#22d3ee #10243a}
 </style></head><body>
 <video id="video" playsinline muted autoplay></video>
 <canvas id="hand-overlay" aria-hidden="true"></canvas>
@@ -376,7 +380,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{
   <div id="controls-panel">
     <h3>Controles e laboratório</h3>
     <div class="control-row"><b>🔬 Escolher objeto</b>
-      <select id="object-select" style="width:100%;margin-top:7px;background:#14243b;color:#e8f1ff;border:1px solid #315477">
+      <select id="object-select" size="7" aria-label="Lista de objetos; role para ver mais opções" style="display:block;width:100%;height:190px;max-height:30vh;overflow-y:auto;box-sizing:border-box;margin-top:7px;padding:6px;background:#14243b;color:#e8f1ff;border:1px solid #315477;border-radius:8px">
         <option value="core">Modelo original</option><option value="heart">Coração humano</option>
         <option value="obr">Robô de competição OBR</option><option value="rover">Rover explorador</option><option value="ev3">LEGO MINDSTORMS EV3</option><option value="dog">Robô Dog</option><option value="helicopter">Helicóptero</option>
       </select><small id="object-info">Modelo modular para explorar em 3D.</small>
