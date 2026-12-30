@@ -359,10 +359,10 @@ button:focus-visible,select:focus-visible,input:focus-visible{
   #pc-hint{background:rgba(12,22,36,.94)}
 }
 
-/* Lista de objetos: os sete itens ficam no fluxo do painel; a rolagem fica no painel externo. */
+/* Lista de objetos com área própria, alta e rolável em telas pequenas. */
 #controls-panel{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
-#object-list{max-height:none!important;overflow:visible!important;touch-action:auto}
-#object-list .object-choice{flex:0 0 auto;min-height:42px}
+#object-list{max-height:48vh!important;min-height:260px;overflow-y:auto!important;overflow-x:hidden!important;touch-action:pan-y!important;-webkit-overflow-scrolling:touch}
+#object-list .object-choice{flex:0 0 auto;min-height:44px}
 /* Lista de objetos: painel próprio com rolagem visível */
 #object-select{scrollbar-width:thin;scrollbar-color:#22d3ee #10243a;overscroll-behavior:contain}
 #object-select option{padding:7px;background:#14243b;color:#e8f1ff}
@@ -388,7 +388,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{
   <div id="controls-panel">
     <h3>Controles e laboratório</h3>
     <div class="control-row"><b>🔬 Objetos</b>
-      <div id="object-list" role="listbox" aria-label="Objetos disponíveis" style="display:flex;flex-direction:column;gap:6px;width:100%;max-height:none;overflow:visible;padding:7px;margin-top:7px;box-sizing:border-box;background:#0b1c2d;border:1px solid #315477;border-radius:8px">
+      <div id="object-list" role="listbox" aria-label="Objetos disponíveis" style="display:flex;flex-direction:column;gap:7px;width:100%;max-height:48vh;min-height:260px;overflow-y:auto;overflow-x:hidden;padding:7px;margin-top:7px;box-sizing:border-box;background:#0b1c2d;border:1px solid #315477;border-radius:8px;touch-action:pan-y;-webkit-overflow-scrolling:touch">
         <button type="button" class="object-choice" data-object="core">Modelo original</button>
         <button type="button" class="object-choice" data-object="heart">Coração humano</button>
         <button type="button" class="object-choice" data-object="obr">Robô de competição OBR</button>
@@ -396,7 +396,9 @@ button:focus-visible,select:focus-visible,input:focus-visible{
         <button type="button" class="object-choice" data-object="ev3">LEGO MINDSTORMS EV3</button>
         <button type="button" class="object-choice" data-object="dog">Robô Dog</button>
         <button type="button" class="object-choice" data-object="helicopter">Helicóptero</button>
-      </div><small id="object-info">Modelo modular para explorar em 3D.</small>
+      </div>
+      <button type="button" id="spawn-helicopter" class="alt" style="width:100%;margin:9px 0;padding:11px;border:1px solid #22d3ee;background:#12344a;color:#e8f1ff;border-radius:8px;font-weight:700" onclick="spawnHelicopter()">Spawn Helicóptero</button>
+      <small id="object-info">Modelo modular para explorar em 3D.</small>
       <div id="ev3-photo-gallery" style="display:none">
         <button type="button" class="alt" style="width:100%;margin:8px 0" onclick="openEv3RealModel()">Abrir modelo 3D real do robô EV3</button>
         <button type="button" class="alt" style="width:100%;margin:8px 0" onclick="loadEv3LDrawModel()">Carregar robô LEGO 3D na cena</button>
@@ -951,6 +953,10 @@ function chooseObject(id){
   $('object-info').textContent=objectInfo[id]||'';
   const gallery=$('ev3-photo-gallery');if(gallery)gallery.style.display=id==='ev3'?'block':'none';
   hud('objeto: '+({core:'modelo original',heart:'coração humano',obr:'robô OBR',rover:'rover',ev3:'LEGO MINDSTORMS EV3',dog:'Robô Dog',helicopter:'Helicóptero'}[id]));
+}
+function spawnHelicopter(){
+  chooseObject('helicopter');
+  $('object-info').textContent=helicopterLoaded?'Helicóptero carregado na cena.':(helicopterLoading?'Carregando helicóptero…':'Preparando helicóptero…');
 }
 let dogLoaded=false,dogLoading=false;
 let helicopterLoaded=false,helicopterLoading=false,helicopterPickableMeshes=[],helicopterDrag=null;
