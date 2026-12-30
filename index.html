@@ -371,6 +371,30 @@ button:focus-visible,select:focus-visible,input:focus-visible{
 #object-list{scrollbar-width:thin;scrollbar-color:#22d3ee #10243a;touch-action:pan-y}
 #object-list .object-choice{display:block;width:100%;min-height:38px;text-align:left;padding:8px 10px;background:#14243b;color:#e8f1ff;border:1px solid #315477;border-radius:7px;font-size:13px;cursor:pointer}
 #object-list .object-choice:active,#object-list .object-choice:focus{background:#15506a;border-color:#67e8f9}
+
+/* Aumenta de verdade o painel e o quadro que contém os objetos. */
+#controls-panel{
+  width:min(460px,calc(100vw - 28px))!important;
+  max-width:calc(100vw - 28px)!important;
+  max-height:none!important;
+  overflow:visible!important;
+  box-sizing:border-box!important;
+}
+#controls-panel .control-row:has(#object-list){width:100%;box-sizing:border-box}
+#object-list{
+  display:flex!important;
+  width:100%!important;
+  height:560px!important;
+  min-height:560px!important;
+  max-height:560px!important;
+  overflow:visible!important;
+  box-sizing:border-box!important;
+}
+#object-list .object-choice{min-height:48px!important;flex:0 0 48px!important}
+@media(max-width:560px){
+  #controls-panel{width:calc(100vw - 20px)!important;max-width:calc(100vw - 20px)!important}
+  #object-list{height:560px!important;min-height:560px!important;max-height:560px!important}
+}
 </style></head><body>
 <video id="video" playsinline muted autoplay></video>
 <canvas id="hand-overlay" aria-hidden="true"></canvas>
