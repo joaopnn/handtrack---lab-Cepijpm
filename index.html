@@ -514,50 +514,43 @@ const gazePanelHits=[],gazePanelRows=[];
 
 function makeGazeRow(label,y,index){
   const c=document.createElement('canvas');c.width=512;c.height=112;
-  const x=c.getContext('2d');
-  const tex=new THREE.CanvasTexture(c);
-  const face=new THREE.Mesh(new THREE.PlaneGeometry(1.68,.25),new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.DoubleSide}));
+  const x=c.getContext('2d'),tex=new THREE.CanvasTexture(c);
+  const face=new THREE.Mesh(new THREE.PlaneGeometry(1.68,.20),new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.DoubleSide}));
   face.position.set(0,y,.025);gazePanel3D.add(face);
-  const hit=new THREE.Mesh(new THREE.PlaneGeometry(1.74,.29),new THREE.MeshBasicMaterial({transparent:true,opacity:0,colorWrite:false,side:THREE.DoubleSide,depthWrite:false}));
+  const hit=new THREE.Mesh(new THREE.PlaneGeometry(1.74,.22),new THREE.MeshBasicMaterial({transparent:true,opacity:0,colorWrite:false,side:THREE.DoubleSide,depthWrite:false}));
   hit.position.set(0,y,.04);hit.userData.gazeAction=index;gazePanel3D.add(hit);gazePanelHits.push(hit);
   gazePanelRows.push({canvas:c,ctx:x,texture:tex,face,hit});
   drawGazeRow(gazePanelRows[gazePanelRows.length-1],label);
 }
 function drawGazeRow(row,label){
-  const x=row.ctx;x.clearRect(0,0,512,112);x.fillStyle='#10243a';x.fillRect(0,0,512,112);
-  x.strokeStyle='#315477';x.lineWidth=4;x.strokeRect(3,3,506,106);
-  x.fillStyle='#b9f4ff';x.font='bold 34px system-ui';x.textAlign='center';x.textBaseline='middle';x.fillText(label,256,56);
+  const x=row.ctx;x.clearRect(0,0,512,112);
+  if(label){x.fillStyle='#10243a';x.fillRect(0,0,512,112);x.strokeStyle='#315477';x.lineWidth=4;x.strokeRect(3,3,506,106);x.fillStyle='#b9f4ff';x.font='bold 29px system-ui';x.textAlign='center';x.textBaseline='middle';x.fillText(label,256,56);}
   row.texture.needsUpdate=true;
 }
-// Cria os cinco botões 3D do painel. Sem estas instâncias, só o fundo preto aparece.
-const gazeInitialY=[.64,.32,0,-.32,-.64];
-const gazeInitialLabels=['OBJETOS','CENARIOS','FERRAMENTAS','MAIS CONTROLES','FECHAR MENU'];
-gazeInitialLabels.forEach((label,index)=>makeGazeRow(label,gazeInitialY[index],index));
+const gazeRowY=[.78,.52,.26,0,-.26,-.52,-.78];
+const gazeInitialLabels=['OBJETOS','CENARIOS','FERRAMENTAS','MAIS CONTROLES','FECHAR MENU','',''];
+gazeInitialLabels.forEach((label,index)=>makeGazeRow(label,gazeRowY[index],index));
 let gazePage='home';
 const gazePages={
-  home:['OBJETOS','CENARIOS','FERRAMENTAS','MAIS CONTROLES','FECHAR MENU'],
-  more:['GESTOS E SENSIBILIDADE','TELAO YOUTUBE','VOLTAR','CENTRALIZAR','BLUEPRINT'],
-  objects:['MODELO ORIGINAL','CORACAO HUMANO','ROBO OBR','ROVER EXPLORADOR','MAIS MODELOS'],
-  objectsMore:['LEGO EV3','ROBO DOG','HELICOPTERO','VOLTAR','VOLTAR AO INICIO'],
-  scenarios:['LABORATORIO','JARDIM CEREJEIRAS','CASA + TELAO','REALIDADE MISTA','VOLTAR'],
-  tools:['GIRO AUTOMATICO','VISAO TECNICA','RECALIBRAR OLHAR','VOLTAR','FECHAR MENU'],
-  gestures:['DIMINUIR SENSIBILIDADE','AUMENTAR SENSIBILIDADE','CENTRALIZAR','BLUEPRINT','VOLTAR'],
-  youtube:['CARREGAR VIDEO','RECARREGAR TELAO','TELA CHEIA','FECHAR TELAO','VOLTAR']
+  home:['OBJETOS','CENARIOS','FERRAMENTAS','MAIS CONTROLES','FECHAR MENU','',''],
+  more:['GESTOS E SENSIBILIDADE','TELAO YOUTUBE','VOLTAR','CENTRALIZAR','BLUEPRINT','',''],
+  objects:['MODELO ORIGINAL','CORACAO HUMANO','ROBO OBR','ROVER EXPLORADOR','LEGO EV3','ROBO DOG','HELICOPTERO'],
+  scenarios:['LABORATORIO','JARDIM CEREJEIRAS','CASA + TELAO','REALIDADE MISTA','VOLTAR','',''],
+  tools:['GIRO AUTOMATICO','VISAO TECNICA','RECALIBRAR OLHAR','VOLTAR','FECHAR MENU','',''],
+  gestures:['DIMINUIR SENSIBILIDADE','AUMENTAR SENSIBILIDADE','CENTRALIZAR','BLUEPRINT','VOLTAR','',''],
+  youtube:['CARREGAR VIDEO','RECARREGAR TELAO','TELA CHEIA','FECHAR TELAO','VOLTAR','','']
 };
 function setGazePanelPage(page){
-  gazePage=page;
-  const labels=gazePages[page]||gazePages.home;
-  const ys=[.64,.32,0,-.32,-.64];
-  gazePanelRows.forEach((row,i)=>{drawGazeRow(row,labels[i]);row.face.position.y=ys[i];row.hit.position.y=ys[i];});
-  gazePanelBack.geometry.dispose();gazePanelBack.geometry=new THREE.PlaneGeometry(1.9,1.82);
+  gazePage=page;const labels=gazePages[page]||gazePages.home;
+  gazePanelRows.forEach((row,i)=>{drawGazeRow(row,labels[i]||'');row.face.position.y=gazeRowY[i];row.hit.position.y=gazeRowY[i];});
+  gazePanelBack.geometry.dispose();gazePanelBack.geometry=new THREE.PlaneGeometry(1.9,2.12);
   gazeTarget=null;gazeSince=0;
 }
 function gazeSetSelect(id,value){
-  const el=$(id);if(!el)return;
-  el.value=value;el.dispatchEvent(new Event('change',{bubbles:true}));
+  const el=$(id);if(!el)return;el.value=value;el.dispatchEvent(new Event('change',{bubbles:true}));
 }
 function runGazePanelAction(index){
-  const objects=['core','heart','obr','rover'],scenarios=['lab','sakura','home','mixed'];
+  const objects=['core','heart','obr','rover','ev3','dog','helicopter'],scenarios=['lab','sakura','home','mixed'];
   if(gazePage==='home'){
     if(index===0)setGazePanelPage('objects');
     if(index===1)setGazePanelPage('scenarios');
@@ -568,20 +561,13 @@ function runGazePanelAction(index){
     if(index===0)setGazePanelPage('gestures');
     if(index===1)setGazePanelPage('youtube');
     if(index===2)setGazePanelPage('home');
-    if(index===3){resetModel();}
+    if(index===3)resetModel();
     if(index===4)toggleBlueprint();
   }else if(gazePage==='objects'){
-    if(index<4){chooseObject(objects[index]);}
-    else setGazePanelPage('objectsMore');
-  }else if(gazePage==='objectsMore'){
-    if(index===0)chooseObject('ev3');
-    if(index===1)chooseObject('dog');
-    if(index===2)chooseObject('helicopter');
-    if(index===3)setGazePanelPage('objects');
-    if(index===4)setGazePanelPage('home');
+    if(index<objects.length)chooseObject(objects[index]);
   }else if(gazePage==='scenarios'){
     if(index<4){chooseScenario(scenarios[index]);gazeSetSelect('scenario-select',scenarios[index]);}
-    else setGazePanelPage('home');
+    else if(index===4)setGazePanelPage('home');
   }else if(gazePage==='tools'){
     if(index===0){autoRotate=!autoRotate;$('auto-rotate').textContent=autoRotate?'Desativar giro automático':'Ativar giro automático';}
     if(index===1)$('wire-mode').click();
@@ -589,11 +575,7 @@ function runGazePanelAction(index){
     if(index===3)setGazePanelPage('home');
     if(index===4){gazePanel3D.visible=false;$('controls-panel').classList.remove('open');}
   }else if(gazePage==='gestures'){
-    if(index===0||index===1){
-      const input=$('fist-sensitivity');
-      input.value=String(THREE.MathUtils.clamp(Number(input.value)+(index===0?-.02:.02),1.04,1.30));
-      input.dispatchEvent(new Event('input',{bubbles:true}));
-    }
+    if(index===0||index===1){const input=$('fist-sensitivity');input.value=String(THREE.MathUtils.clamp(Number(input.value)+(index===0?-.02:.02),1.04,1.30));input.dispatchEvent(new Event('input',{bubbles:true}));}
     if(index===2)resetModel();
     if(index===3)toggleBlueprint();
     if(index===4)setGazePanelPage('more');
