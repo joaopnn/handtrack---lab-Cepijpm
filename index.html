@@ -363,6 +363,10 @@ button:focus-visible,select:focus-visible,input:focus-visible{
 #object-select{scrollbar-width:thin;scrollbar-color:#22d3ee #10243a;overscroll-behavior:contain}
 #object-select option{padding:7px;background:#14243b;color:#e8f1ff}
 #controls-panel{overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#22d3ee #10243a}
+
+#object-list{scrollbar-width:thin;scrollbar-color:#22d3ee #10243a;touch-action:pan-y}
+#object-list .object-choice{display:block;width:100%;min-height:38px;text-align:left;padding:8px 10px;background:#14243b;color:#e8f1ff;border:1px solid #315477;border-radius:7px;font-size:13px;cursor:pointer}
+#object-list .object-choice:active,#object-list .object-choice:focus{background:#15506a;border-color:#67e8f9}
 </style></head><body>
 <video id="video" playsinline muted autoplay></video>
 <canvas id="hand-overlay" aria-hidden="true"></canvas>
@@ -379,11 +383,16 @@ button:focus-visible,select:focus-visible,input:focus-visible{
   <button onclick="toggleControls()">Controles</button>
   <div id="controls-panel">
     <h3>Controles e laboratório</h3>
-    <div class="control-row"><b>🔬 Escolher objeto</b>
-      <select id="object-select" size="7" aria-label="Lista de objetos; role para ver mais opções" style="display:block;width:100%;height:190px;max-height:30vh;overflow-y:auto;box-sizing:border-box;margin-top:7px;padding:6px;background:#14243b;color:#e8f1ff;border:1px solid #315477;border-radius:8px">
-        <option value="core">Modelo original</option><option value="heart">Coração humano</option>
-        <option value="obr">Robô de competição OBR</option><option value="rover">Rover explorador</option><option value="ev3">LEGO MINDSTORMS EV3</option><option value="dog">Robô Dog</option><option value="helicopter">Helicóptero</option>
-      </select><small id="object-info">Modelo modular para explorar em 3D.</small>
+    <div class="control-row"><b>🔬 Objetos</b>
+      <div id="object-list" role="listbox" aria-label="Objetos disponíveis" style="display:flex;flex-direction:column;gap:6px;width:100%;max-height:230px;overflow-y:auto;overscroll-behavior:contain;padding:7px;margin-top:7px;box-sizing:border-box;background:#0b1c2d;border:1px solid #315477;border-radius:8px">
+        <button type="button" class="object-choice" data-object="core">Modelo original</button>
+        <button type="button" class="object-choice" data-object="heart">Coração humano</button>
+        <button type="button" class="object-choice" data-object="obr">Robô de competição OBR</button>
+        <button type="button" class="object-choice" data-object="rover">Rover explorador</button>
+        <button type="button" class="object-choice" data-object="ev3">LEGO MINDSTORMS EV3</button>
+        <button type="button" class="object-choice" data-object="dog">Robô Dog</button>
+        <button type="button" class="object-choice" data-object="helicopter">Helicóptero</button>
+      </div><small id="object-info">Modelo modular para explorar em 3D.</small>
       <div id="ev3-photo-gallery" style="display:none">
         <button type="button" class="alt" style="width:100%;margin:8px 0" onclick="openEv3RealModel()">Abrir modelo 3D real do robô EV3</button>
         <button type="button" class="alt" style="width:100%;margin:8px 0" onclick="loadEv3LDrawModel()">Carregar robô LEGO 3D na cena</button>
@@ -1663,7 +1672,7 @@ async function askCam(){
 function toggleControls(){const open=!gazePanel3D.visible;gazePanel3D.visible=open;$('controls-panel').classList.toggle('open',open);if(open)setGazePanelPage('home');}
 function toggleBlueprint(){bp=!bp;hist=[];if(!bp)endDogDrag();}
 function resetModel(){rx=.4;ry=.6;vx=vy=0;sel=null;pcDragPt=null;pcDragSmooth=null;pcBlueprintBaseDistance=null;pcBlueprintMaxDistance=0;pcBlueprintSpread=false;model.scale.setScalar(1);parts.forEach(p=>p.scale.setScalar(1));explodedParts.forEach(item=>{item.mesh.position.copy(item.base);if(item.offset)item.offset.set(0,0,0);});endDogDrag();endHelicopterDrag();}
-$('object-select').addEventListener('change',e=>chooseObject(e.target.value));
+document.querySelectorAll('#object-list [data-object]').forEach(button=>button.addEventListener('click',()=>{chooseObject(button.dataset.object);document.querySelectorAll('#object-list [data-object]').forEach(b=>b.setAttribute('aria-selected',String(b===button)));}));
 $('scenario-select').addEventListener('change',e=>chooseScenario(e.target.value));
 $('youtube-load').addEventListener('click',loadYoutube);
 $('screen-full').addEventListener('click',()=>{const f=$('youtube-frame');if(f.requestFullscreen)f.requestFullscreen().catch(()=>{$('scenario-info').textContent='Tela cheia não disponível neste navegador.';});});
