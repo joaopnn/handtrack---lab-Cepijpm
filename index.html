@@ -378,7 +378,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{
     <div class="control-row"><b>🔬 Escolher objeto</b>
       <select id="object-select" style="width:100%;margin-top:7px;background:#14243b;color:#e8f1ff;border:1px solid #315477">
         <option value="core">Modelo original</option><option value="heart">Coração humano</option>
-        <option value="obr">Robô de competição OBR</option><option value="rover">Rover explorador</option><option value="ev3">LEGO MINDSTORMS EV3</option><option value="dog">Robô Dog</option>
+        <option value="obr">Robô de competição OBR</option><option value="rover">Rover explorador</option><option value="ev3">LEGO MINDSTORMS EV3</option><option value="dog">Robô Dog</option><option value="helicopter">Helicóptero</option>
       </select><small id="object-info">Modelo modular para explorar em 3D.</small>
       <div id="ev3-photo-gallery" style="display:none">
         <button type="button" class="alt" style="width:100%;margin:8px 0" onclick="openEv3RealModel()">Abrir modelo 3D real do robô EV3</button>
@@ -754,9 +754,9 @@ function loadYoutube(){
 /* modelo: peças sólidas + arestas (aparecem no blueprint) */
 const model=new THREE.Group();scene.add(model);
 const baseModel=new THREE.Group();model.add(baseModel);
-const heartModel=new THREE.Group(),obrModel=new THREE.Group(),roverModel=new THREE.Group(),ev3Model=new THREE.Group(),dogModel=new THREE.Group();
-model.add(heartModel,obrModel,roverModel,ev3Model,dogModel);
-heartModel.visible=obrModel.visible=roverModel.visible=ev3Model.visible=dogModel.visible=false;
+const heartModel=new THREE.Group(),obrModel=new THREE.Group(),roverModel=new THREE.Group(),ev3Model=new THREE.Group(),dogModel=new THREE.Group(),helicopterModel=new THREE.Group();
+model.add(heartModel,obrModel,roverModel,ev3Model,dogModel,helicopterModel);
+heartModel.visible=obrModel.visible=roverModel.visible=ev3Model.visible=dogModel.visible=helicopterModel.visible=false;
 const parts=[];
 function part(geo,color,pos,dir,rot){
   const m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color,metalness:.3,roughness:.5,transparent:true}));
@@ -937,19 +937,58 @@ const objectInfo={
   obr:'Robô conceitual de competição: chassi, rodas, sensores, torre e pá frontal. Não é uma réplica oficial de um campeão.',
   rover:'Veículo explorador com seis rodas, cabine, painel e antena.',
   ev3:'LEGO MINDSTORMS EV3: bloco programável, motores grande e médio, sensores ultrassônico, de cor, toque, giroscópio e infravermelho, beacon remoto e temperatura.',
-  dog:'Robô Dog extraído do projeto Robótica AR, com módulo central.'
+  dog:'Robô Dog extraído do projeto Robótica AR, com módulo central.',
+  helicopter:'Helicóptero com 13 componentes separados; apenas o conjunto central é selecionável no Blueprint.'
 };
 let activeObject='core',autoRotate=false,wireMode=false;
 function chooseObject(id){
   activeObject=id;baseModel.visible=id==='core';heartModel.visible=id==='heart';
-  obrModel.visible=id==='obr';roverModel.visible=id==='rover';ev3Model.visible=id==='ev3';dogModel.visible=id==='dog';
+  obrModel.visible=id==='obr';roverModel.visible=id==='rover';ev3Model.visible=id==='ev3';dogModel.visible=id==='dog';helicopterModel.visible=id==='helicopter';
   bp=false;sel=null;grab=false;resetModel();
   if(id==='dog')loadDogModel();
+  if(id==='helicopter')loadHelicopterModel();
+  if(id==='helicopter')loadHelicopterModel();
   $('object-info').textContent=objectInfo[id]||'';
   const gallery=$('ev3-photo-gallery');if(gallery)gallery.style.display=id==='ev3'?'block':'none';
-  hud('objeto: '+({core:'modelo original',heart:'coração humano',obr:'robô OBR',rover:'rover',ev3:'LEGO MINDSTORMS EV3',dog:'Robô Dog'}[id]));
+  hud('objeto: '+({core:'modelo original',heart:'coração humano',obr:'robô OBR',rover:'rover',ev3:'LEGO MINDSTORMS EV3',dog:'Robô Dog',helicopter:'Helicóptero'}[id]));
 }
 let dogLoaded=false,dogLoading=false;
+let helicopterLoaded=false,helicopterLoading=false,helicopterPickableMeshes=[],helicopterDrag=null;
+const helicopterRaycaster=new THREE.Raycaster(),helicopterDragPlane=new THREE.Plane(),helicopterDragHit=new THREE.Vector3();
+async function loadHelicopterModel(){
+  if(helicopterLoaded||helicopterLoading)return;helicopterLoading=true;$('object-info').textContent='Carregando helicóptero…';
+  try{
+    const module=await import('https://esm.sh/three@0.128.0/examples/jsm/loaders/GLTFLoader.js?bundle');
+    const loader=new module.GLTFLoader();
+    const gltf=await loader.loadAsync('https://raw.githubusercontent.com/joaopnn/handtrack---lab-Cepijpm/main/helicoptero_otimizado.glb');
+    const root=gltf.scene;root.updateMatrixWorld(true);
+    const bounds=new THREE.Box3().setFromObject(root),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
+    const maxDim=Math.max(size.x,size.y,size.z);if(!Number.isFinite(maxDim)||maxDim<=0)throw new Error('Modelo sem dimensões válidas.');
+    const fitScale=3.5/maxDim;root.scale.setScalar(fitScale);root.position.copy(center).multiplyScalar(-fitScale);helicopterModel.add(root);root.updateMatrixWorld(true);
+    const components=[];
+    root.children.slice().forEach((source,index)=>{
+      if(!source.isMesh&&!source.children?.some(c=>c.isMesh))return;
+      const component=new THREE.Group();component.name=source.name||('Componente '+(index+1));root.add(component);component.attach(source);
+      component.traverse(obj=>{if(!obj.isMesh||!obj.geometry)return;const edge=new THREE.LineSegments(new THREE.EdgesGeometry(obj.geometry,18),new THREE.LineBasicMaterial({color:0x9fe8ff,transparent:true,opacity:0,depthTest:true}));obj.add(edge);edge.userData.blueprint=true;blueprintMaterials.push(edge.material);helicopterPickableMeshes.push(obj);});
+      components.push(component);
+    });
+    root.updateMatrixWorld(true);
+    let central=null,best=Infinity;
+    components.forEach(component=>{const c=new THREE.Box3().setFromObject(component).getCenter(new THREE.Vector3());const dist=c.distanceTo(center);if(dist<best){best=dist;central=component;}});
+    components.forEach((component,index)=>{
+      component.updateMatrixWorld(true);const base=component.position.clone();const box=new THREE.Box3().setFromObject(component),worldCenter=box.getCenter(new THREE.Vector3()),localCenter=root.worldToLocal(worldCenter.clone());
+      const dir=localCenter.clone().sub(base);if(dir.length()<.12){const a=index*2.399963;dir.set(Math.cos(a),.35,Math.sin(a));}dir.normalize();
+      const record={mesh:component,base,dir,dog:false,helicopter:true};explodedParts.push(record);component.userData.helicopterRecord=record;
+      if(component===central){component.userData.helicopterDraggable=true;component.userData.name='Conjunto central';}
+    });
+    helicopterLoaded=true;$('object-info').textContent=objectInfo.helicopter+' 13 componentes carregados.';hud('objeto: Helicóptero');
+  }catch(error){console.error('Falha ao carregar helicóptero:',error);$('object-info').textContent='Falha ao carregar helicóptero: '+(error.message||error);hud('falha ao carregar helicóptero');}
+  finally{helicopterLoading=false;}
+}
+function helicopterScreenRay(pt){const asp=VR?(innerWidth/2)/innerHeight:innerWidth/innerHeight;cam.aspect=asp;cam.updateProjectionMatrix();if(!VR)cam.position.set(0,0,CZ);cam.updateMatrixWorld();helicopterRaycaster.setFromCamera(new THREE.Vector2(pt.x*2-1,1-pt.y*2),cam);}
+function beginHelicopterDrag(pt){if(activeObject!=='helicopter'||!bp||!helicopterLoaded)return false;helicopterScreenRay(pt);const hits=helicopterRaycaster.intersectObjects(helicopterPickableMeshes,false);const hit=hits.find(h=>{let p=h.object;while(p&&p!==helicopterModel){if(p.userData.helicopterDraggable)return true;p=p.parent;}return false;});if(!hit)return false;let component=hit.object;while(component&&component!==helicopterModel&&!component.userData.helicopterDraggable)component=component.parent;if(!component||component===helicopterModel)return false;const worldPos=hit.point.clone(),normal=new THREE.Vector3(0,0,1).applyQuaternion(cam.quaternion).normalize();helicopterDragPlane.setFromNormalAndCoplanarPoint(normal,worldPos);helicopterDrag={mesh:component,plane:helicopterDragPlane.clone(),offset:component.getWorldPosition(new THREE.Vector3()).sub(worldPos)};sel=component;return true;}
+function moveHelicopterDrag(pt){if(!helicopterDrag)return;helicopterScreenRay(pt);if(!helicopterRaycaster.ray.intersectPlane(helicopterDrag.plane,helicopterDragHit))return;helicopterDrag.mesh.position.copy(helicopterDrag.mesh.parent.worldToLocal(helicopterDragHit.clone().add(helicopterDrag.offset)));}
+function endHelicopterDrag(){helicopterDrag=null;sel=null;}
 async function loadDogModel(){
   if(dogLoaded||dogLoading)return;
   dogLoading=true;
@@ -1324,6 +1363,7 @@ function moveDogDrag(pt){
   if(record)record.offset.copy(dogDrag.mesh.position).sub(record.base).addScaledVector(record.dir,-t*1.8);
 }
 function endDogDrag(){dogDrag=null;sel=null;}
+function endHelicopterDrag(){helicopterDrag=null;sel=null;}
 function pick(pt){                    // peça mais perto do ponto da pinça
   const asp=VR?(innerWidth/2)/innerHeight:innerWidth/innerHeight;
   cam.aspect=asp;cam.updateProjectionMatrix();cam.position.set(0,0,CZ);cam.updateMatrixWorld();
@@ -1484,7 +1524,11 @@ hands.onResults(r=>{
       const rawPt={x:sx((lm[4].x+lm[8].x)/2),y:(lm[4].y+lm[8].y)/2};
       const pt=pcDragSmooth?{x:pcDragSmooth.x+(rawPt.x-pcDragSmooth.x)*.72,y:pcDragSmooth.y+(rawPt.y-pcDragSmooth.y)*.72}:rawPt;
       pcDragSmooth=pt;
-      if(activeObject==='dog'&&bp){
+      if(activeObject==='helicopter'&&bp){
+        if(!helicopterDrag)beginHelicopterDrag(pt);
+        if(helicopterDrag){moveHelicopterDrag(pt);status='conjunto central: arraste para reposicionar';}
+        else status='aponte para o conjunto central e faça pinça';
+      }else if(activeObject==='dog'&&bp){
         if(!dogDrag)beginDogDrag(pt);
         if(dogDrag){moveDogDrag(pt);status='peça do Dog: arraste para reposicionar';}
         else status='aponte para uma peça do Dog e faça pinça';
@@ -1502,7 +1546,11 @@ hands.onResults(r=>{
   }else if(pinching){                 // VR: pinça arrasta peças do Dog no Blueprint
     sel=null;grab=false;
     const smooth=pinchPt?{x:pinchPt.x+(pinching.x-pinchPt.x)*.72,y:pinchPt.y+(pinching.y-pinchPt.y)*.72}:pinching;
-    if(activeObject==='dog'&&bp){
+    if(activeObject==='helicopter'&&bp){
+      if(!helicopterDrag)beginHelicopterDrag(smooth);
+      if(helicopterDrag){moveHelicopterDrag(smooth);pinchPt=null;vx=vy=0;status='conjunto central preso: mova a mão para reposicionar';}
+      else{if(pinchPt){const dx=smooth.x-pinchPt.x,dy=smooth.y-pinchPt.y;ry+=dx*5.8;rx+=dy*5.8;}pinchPt=smooth;status='aponte para o conjunto central e faça pinça';}
+    }else if(activeObject==='dog'&&bp){
       if(!dogDrag)beginDogDrag(smooth);
       if(dogDrag){moveDogDrag(smooth);pinchPt=null;vx=vy=0;status='peça presa: mova a mão para reposicionar';}
       else{
@@ -1542,6 +1590,7 @@ function frame(){
   // No blueprint, os componentes dos modelos adicionais se afastam para revelar a montagem.
   explodedParts.forEach(({mesh,base,dir,dog})=>{
     if(dog&&dogDrag&&dogDrag.mesh===mesh)return;
+    if(helicopterDrag&&helicopterDrag.mesh===mesh)return;
     mesh.position.copy(base);
     const record=dog?mesh.userData.dogExplodedRecord:null;
     if(record&&record.offset)mesh.position.add(record.offset);
@@ -1639,7 +1688,7 @@ $('gaze-toggle').addEventListener('click',async()=>{
 });
 $('wire-mode').addEventListener('click',()=>{
   wireMode=!wireMode;
-  [heartModel,obrModel,roverModel,baseModel,dogModel].forEach(g=>g.traverse(o=>{
+  [heartModel,obrModel,roverModel,baseModel,dogModel,helicopterModel].forEach(g=>g.traverse(o=>{
     if(o.isMesh&&o.material)o.material.wireframe=wireMode;
   }));
   $('wire-mode').textContent=wireMode?'Desativar visão técnica':'Alternar visão técnica';
